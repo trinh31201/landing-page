@@ -79,11 +79,7 @@ const FAQS = [
 function Logo({ className = "" }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
-      <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden="true">
-        <rect width="32" height="32" rx="8" className="fill-sage" />
-        <circle cx="16" cy="16" r="7.25" fill="none" className="stroke-action" strokeWidth="2.4" />
-        <circle cx="22.5" cy="10" r="2.1" className="fill-peach" />
-      </svg>
+      <img src="/ora-logo.png" alt="" width={32} height={32} className="size-8 shrink-0 object-contain" />
       <span className="font-display text-lg font-semibold tracking-tight text-ink">Ora</span>
     </span>
   );
