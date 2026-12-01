@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ora forms</title>
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <!-- Static copy so Netlify can detect the form at deploy time. -->
+    <form
+      name="early-access"
+      method="POST"
+      action="/"
+      data-netlify="true"
+      data-netlify-honeypot="bot-field"
+      hidden
+    >
+      <input type="hidden" name="form-name" value="early-access" />
+      <label>
+        Don't fill this out if you're human: <input name="bot-field" />
+      </label>
+      <label>
+        Email address
+        <input type="email" name="email" />
+      </label>
+    </form>
+  </body>
+</html>
