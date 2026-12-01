@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { Menu, Moon, Phone, Sun, X } from "lucide-react";
 
 const CONTACT_EMAIL = "hello@ora.app";
 const STORAGE_KEY = "ora-early-access-email";
@@ -176,7 +176,7 @@ function SignupForm({
   if (submitted) {
     return (
       <div className={inverse ? "text-on-action" : "text-ink"} role="status">
-        <p className="font-medium">You’re in. I’ll email you when early access opens.</p>
+        <p className="font-medium">You’re in. You’ll help shape Ora from the start. I’ll email you when early access opens.</p>
         <button
           type="button"
           className={`mt-3 inline-flex min-h-12 items-center text-sm underline decoration-current underline-offset-4 ${inverse ? "text-on-action" : "text-forest"}`}
@@ -233,7 +233,7 @@ function SignupForm({
             disabled={pending}
             className={`btn-action h-12 rounded-xl px-5 text-base font-medium ${inverse ? "btn-paper" : ""}`}
           >
-            {pending ? "Sending…" : "Get early access"}
+            {pending ? "Sending…" : "Join & shape Ora"}
           </button>
         </div>
         <p id={hintId} className={`mt-3 text-sm leading-relaxed ${inverse ? "text-on-action" : "text-muted"}`}>
@@ -340,20 +340,35 @@ export function Landing() {
 
       <main id="main">
         <section id="early" className="hero-glow scroll-mt-24 px-5 pb-16 pt-14 sm:px-8 sm:pb-20 sm:pt-20">
-          <div className="mx-auto max-w-3xl text-center">
+          <div className="mx-auto max-w-4xl text-center">
             <p className="inline-flex items-center gap-2 rounded-full bg-peach-soft px-3 py-1 text-sm font-medium text-forest">
               <span className="size-1.5 rounded-full bg-peach" aria-hidden="true" />
-              Free early access
+              Free early access · Shape Ora from day one
             </p>
-            <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold leading-tight tracking-tight text-forest sm:text-5xl lg:text-6xl">
-              Your coach for acne that keeps coming back.
+            <h1 className="mx-auto mt-6 text-3xl font-semibold leading-tight tracking-tight text-forest sm:text-4xl lg:text-5xl">
+              <span className="block sm:whitespace-nowrap">Your Personal AI Acne Coach.</span>
+              <span className="block sm:whitespace-nowrap">From Understanding to Treatment.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">
-              Talk it through with Ora. It finds your patterns and possible triggers, and explains what your
-              symptoms may mean, so you finally understand your skin.
+              Talk it through with Ora. Discover possible acne triggers, understand your skin, and find
+              personalized treatment approaches that fit your needs. Ora stays with you along the way, helping you
+              adjust as your skin changes.
             </p>
-            <div className="mt-8">
+            <p className="mx-auto mt-3 max-w-xl text-lg font-medium text-ink">
+              Sign up now to shape Ora from the beginning.
+            </p>
+            <div className="mt-6">
               <SignupForm submitted={submitted} onSubmitted={setSubmitted} tone="default" />
+            </div>
+            <div className="mx-auto mt-8 flex max-w-xl flex-col items-center gap-3">
+              <p className="text-lg font-medium text-ink">Curious to find the first clue for your acne?</p>
+              <a
+                href="/talk"
+                className="btn-action inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-medium"
+              >
+                <Phone className="size-5 shrink-0" aria-hidden="true" />
+                Talk to Ora
+              </a>
             </div>
           </div>
         </section>

@@ -1,4 +1,3 @@
-import { createElement } from "react";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
@@ -8,11 +7,6 @@ const DESCRIPTION =
   "Ora is an AI coach for acne that keeps coming back. Talk it through, see your patterns and possible triggers, and understand your skin. Not a doctor.";
 
 const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("ora-theme");var dark=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(dark){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}}catch(e){}})();`;
-
-const convaiProps = {
-  "agent-id": "agent_0801m8jr36r3eywrvkmy8grnsg6a",
-  suppressHydrationWarning: true,
-};
 
 export const Route = createRootRoute({
   head: () => ({
@@ -54,12 +48,6 @@ export const Route = createRootRoute({
         <AuthProvider>
           <Outlet />
         </AuthProvider>
-        {createElement("elevenlabs-convai", convaiProps)}
-        <script
-          src="https://unpkg.com/@elevenlabs/convai-widget-embed"
-          async
-          type="text/javascript"
-        />
         <Scripts />
       </body>
     </html>
