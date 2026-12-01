@@ -40,21 +40,18 @@ function StartStep({
   onStart: () => void;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-6 text-center">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 text-center">
       <h1 className="font-display text-4xl font-bold leading-tight tracking-tight text-forest sm:text-5xl">
         Curious to find your first clue for your acne?
       </h1>
-      <p className="mt-5 text-lg leading-relaxed text-muted">
-        Talk to Ora for a few minutes. It will look for patterns in your story.
-      </p>
       <button
         type="button"
         onClick={onStart}
         disabled={connecting}
         aria-label="Start a call with Ora"
-        className="btn-action mt-10 flex h-40 w-full max-w-md items-center justify-center rounded-3xl"
+        className="btn-action mt-12 flex h-72 w-full max-w-xl items-center justify-center rounded-3xl sm:h-80"
       >
-        <Phone className="size-10" aria-hidden="true" />
+        <Phone className="size-16" aria-hidden="true" />
       </button>
       {error ? (
         <p role="alert" className="mt-5 text-sm font-medium text-ink">
