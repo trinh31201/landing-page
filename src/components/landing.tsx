@@ -346,7 +346,7 @@ export function Landing() {
               Free early access
             </p>
             <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold leading-tight tracking-tight text-forest sm:text-5xl lg:text-6xl">
-              Your coach for acne that keeps coming back.
+              A personal coach for your acne that discovers root causes.
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">
               Talk it through with Ora. It finds your patterns and possible triggers, and explains what your
@@ -355,13 +355,16 @@ export function Landing() {
             <div className="mt-8">
               <SignupForm submitted={submitted} onSubmitted={setSubmitted} tone="default" />
             </div>
-            <a
-              href="/talk"
-              className="btn-action mx-auto mt-6 inline-flex min-h-12 items-center justify-center gap-3 rounded-xl px-5 py-3 text-base font-medium"
-            >
-              <Phone className="size-5 shrink-0" aria-hidden="true" />
-              Curious to find the first clue for your acne?
-            </a>
+            <div className="mx-auto mt-8 flex max-w-xl flex-col items-center gap-3">
+              <p className="text-lg font-medium text-ink">Curious to find the first clue for your acne?</p>
+              <a
+                href="/talk"
+                className="btn-action inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-medium"
+              >
+                <Phone className="size-5 shrink-0" aria-hidden="true" />
+                Talk to Ora
+              </a>
+            </div>
           </div>
         </section>
 
