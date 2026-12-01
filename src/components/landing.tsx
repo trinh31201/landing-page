@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { Menu, Moon, Phone, Sun, X } from "lucide-react";
 
 const CONTACT_EMAIL = "hello@ora.app";
 const STORAGE_KEY = "ora-early-access-email";
@@ -355,6 +355,13 @@ export function Landing() {
             <div className="mt-8">
               <SignupForm submitted={submitted} onSubmitted={setSubmitted} tone="default" />
             </div>
+            <a
+              href="/talk"
+              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-forest underline-offset-4 hover:underline"
+            >
+              <Phone className="size-4" aria-hidden="true" />
+              Or talk to Ora now
+            </a>
           </div>
         </section>
 
