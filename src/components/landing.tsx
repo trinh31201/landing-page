@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { Menu, Moon, Phone, Sun, X } from "lucide-react";
 
 const CONTACT_EMAIL = "hello@ora.app";
 const STORAGE_KEY = "ora-early-access-email";
@@ -346,18 +346,22 @@ export function Landing() {
               Free early access
             </p>
             <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold leading-tight tracking-tight text-forest sm:text-5xl lg:text-6xl">
-              Curious to find the first clue for your acne?
-            </h1>
-            <p className="mx-auto mt-5 max-w-xl text-lg font-medium text-ink">
               Your coach for acne that keeps coming back.
-            </p>
-            <p className="mx-auto mt-3 max-w-xl text-lg leading-relaxed text-muted">
+            </h1>
+            <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">
               Talk it through with Ora. It finds your patterns and possible triggers, and explains what your
               symptoms may mean, so you finally understand your skin.
             </p>
             <div className="mt-8">
               <SignupForm submitted={submitted} onSubmitted={setSubmitted} tone="default" />
             </div>
+            <a
+              href="/talk"
+              className="btn-action mx-auto mt-6 inline-flex min-h-12 items-center justify-center gap-3 rounded-xl px-5 py-3 text-base font-medium"
+            >
+              <Phone className="size-5 shrink-0" aria-hidden="true" />
+              Curious to find the first clue for your acne?
+            </a>
           </div>
         </section>
 
