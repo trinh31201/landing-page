@@ -77,7 +77,7 @@ function CallStep({ seconds }: { seconds: number }) {
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center px-6 pb-8 text-center">
-      <h1 className="font-display text-3xl font-bold text-forest">Ora</h1>
+      <h1 className="font-display text-3xl font-bold text-ink">Ora</h1>
       <p className="mt-1 text-sm tabular-nums text-muted" role="timer" aria-live="off">
         {connected ? formatTime(seconds) : "Connecting…"}
       </p>
