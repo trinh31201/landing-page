@@ -176,7 +176,7 @@ function SignupForm({
   if (submitted) {
     return (
       <div className={inverse ? "text-on-action" : "text-ink"} role="status">
-        <p className="font-medium">You’re in. I’ll email you when early access opens.</p>
+        <p className="font-medium">You’re in. You’ll help shape Ora from the start. I’ll email you when early access opens.</p>
         <button
           type="button"
           className={`mt-3 inline-flex min-h-12 items-center text-sm underline decoration-current underline-offset-4 ${inverse ? "text-on-action" : "text-forest"}`}
@@ -233,7 +233,7 @@ function SignupForm({
             disabled={pending}
             className={`btn-action h-12 rounded-xl px-5 text-base font-medium ${inverse ? "btn-paper" : ""}`}
           >
-            {pending ? "Sending…" : "Get early access"}
+            {pending ? "Sending…" : "Join & shape Ora"}
           </button>
         </div>
         <p id={hintId} className={`mt-3 text-sm leading-relaxed ${inverse ? "text-on-action" : "text-muted"}`}>
@@ -343,7 +343,7 @@ export function Landing() {
           <div className="mx-auto max-w-3xl text-center">
             <p className="inline-flex items-center gap-2 rounded-full bg-peach-soft px-3 py-1 text-sm font-medium text-forest">
               <span className="size-1.5 rounded-full bg-peach" aria-hidden="true" />
-              Free early access
+              Free early access · Shape Ora from day one
             </p>
             <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold leading-tight tracking-tight text-forest sm:text-5xl lg:text-6xl">
               A personal coach for your acne that discovers root causes.
@@ -352,7 +352,10 @@ export function Landing() {
               Talk it through with Ora. It finds your patterns and possible triggers, and explains what your
               symptoms may mean, so you finally understand your skin.
             </p>
-            <div className="mt-8">
+            <p className="mx-auto mt-3 max-w-xl text-lg font-medium text-ink">
+              Sign up now and help shape Ora from the very beginning.
+            </p>
+            <div className="mt-6">
               <SignupForm submitted={submitted} onSubmitted={setSubmitted} tone="default" />
             </div>
             <div className="mx-auto mt-8 flex max-w-xl flex-col items-center gap-3">
