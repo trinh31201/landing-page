@@ -346,14 +346,15 @@ export function Landing() {
               Free early access · Shape Ora from day one
             </p>
             <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold leading-tight tracking-tight text-forest sm:text-5xl lg:text-6xl">
-              A personal coach for your acne that discovers root causes.
+              Your Personal AI Acne Coach. From Understanding to Treatment.
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">
-              Talk it through with Ora. It finds your patterns and possible triggers, and explains what your
-              symptoms may mean, so you finally understand your skin.
+              Talk it through with Ora. Discover possible acne triggers, understand your skin, and find
+              personalized treatment approaches that fit your needs. Ora stays with you along the way, helping you
+              adjust as your skin changes.
             </p>
             <p className="mx-auto mt-3 max-w-xl text-lg font-medium text-ink">
-              Sign up now and help shape Ora from the very beginning.
+              Sign up now to shape Ora from the beginning.
             </p>
             <div className="mt-6">
               <SignupForm submitted={submitted} onSubmitted={setSubmitted} tone="default" />
