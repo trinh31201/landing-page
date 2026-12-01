@@ -171,7 +171,6 @@ export default function CallScreen() {
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="flex min-h-dvh flex-col bg-white text-ink">
-      <style>{"elevenlabs-convai{display:none !important}"}</style>
       <TopBar />
       <ConversationProvider
         onError={() =>
