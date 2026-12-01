@@ -340,13 +340,14 @@ export function Landing() {
 
       <main id="main">
         <section id="early" className="hero-glow scroll-mt-24 px-5 pb-16 pt-14 sm:px-8 sm:pb-20 sm:pt-20">
-          <div className="mx-auto max-w-3xl text-center">
+          <div className="mx-auto max-w-4xl text-center">
             <p className="inline-flex items-center gap-2 rounded-full bg-peach-soft px-3 py-1 text-sm font-medium text-forest">
               <span className="size-1.5 rounded-full bg-peach" aria-hidden="true" />
               Free early access · Shape Ora from day one
             </p>
-            <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold leading-tight tracking-tight text-forest sm:text-5xl lg:text-6xl">
-              Your Personal AI Acne Coach. From Understanding to Treatment.
+            <h1 className="mx-auto mt-6 text-3xl font-semibold leading-tight tracking-tight text-forest sm:text-4xl lg:text-5xl">
+              <span className="block sm:whitespace-nowrap">Your Personal AI Acne Coach.</span>
+              <span className="block sm:whitespace-nowrap">From Understanding to Treatment.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">
               Talk it through with Ora. Discover possible acne triggers, understand your skin, and find
