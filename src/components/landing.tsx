@@ -518,22 +518,12 @@ export function Landing() {
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="font-medium">© 2026 Ora</p>
-            <p>
-              Contact{" "}
-              <a
-                href={`mailto:${CONTACT_EMAIL}`}
-                className="inline-flex min-h-11 items-center underline decoration-line underline-offset-4 hover:decoration-forest"
-              >
-                {CONTACT_EMAIL}
-              </a>
-            </p>
           </div>
           <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted">
             Ora is a general wellness coach, not a medical device or medical service. It doesn’t diagnose, treat or
             replace a doctor. If you’re in crisis or thinking about harming yourself, contact your local emergency
             number or a crisis line right away.
           </p>
-          <p className="mt-4 text-sm text-muted">For adults 18+.</p>
         </div>
       </footer>
     </div>
