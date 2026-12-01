@@ -26,6 +26,6 @@ function TalkPage() {
       active = false;
     };
   }, []);
-  if (!Screen) return <div className="min-h-dvh bg-bg" />;
+  if (!Screen) return <div className="min-h-dvh bg-white" />;
   return <Screen />;
 }

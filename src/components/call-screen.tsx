@@ -23,9 +23,6 @@ function TopBar() {
         <img src="/ora-logo.png" alt="" width={32} height={32} className="size-8 object-contain" />
         <span className="font-display text-lg font-semibold tracking-tight text-ink">Ora</span>
       </a>
-      <a href="/" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm text-muted hover:text-ink">
-        Back to site
-      </a>
     </header>
   );
 }
@@ -40,25 +37,23 @@ function StartStep({
   onStart: () => void;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 text-center">
-      <h1 className="font-display text-4xl font-bold leading-tight tracking-tight text-forest sm:text-5xl">
-        Curious to find your first clue for your acne?
-      </h1>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 pb-10 text-center">
       <button
         type="button"
         onClick={onStart}
         disabled={connecting}
         aria-label="Start a call with Ora"
-        className="btn-action mt-12 flex h-72 w-full max-w-xl items-center justify-center rounded-3xl sm:h-80"
+        className="flex aspect-square items-center justify-center rounded-xl bg-[#E6F3FC] text-white transition-colors hover:bg-[#DCEEFA] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest"
+        style={{ width: "min(600px, 100%, 62dvh)" }}
       >
-        <Phone className="size-16" aria-hidden="true" />
+        <Phone className="size-11 fill-current" aria-hidden="true" />
       </button>
       {error ? (
         <p role="alert" className="mt-5 text-sm font-medium text-ink">
           {error}
         </p>
       ) : null}
-      <p className="mt-10 max-w-sm text-sm leading-relaxed text-muted">
+      <p className="mt-12 max-w-sm text-sm leading-relaxed text-muted">
         By using our services, you agree to Ora’s{" "}
         <a href="/terms" className="underline underline-offset-4">
           Terms of Use
@@ -88,21 +83,24 @@ function CallStep({ seconds }: { seconds: number }) {
       </p>
       <div className="flex flex-1 items-center justify-center">
         <div
-          className="flex size-56 items-center justify-center rounded-full bg-sage-soft transition-transform duration-300 ease-out"
-          style={{ transform: isSpeaking ? "scale(1.12)" : "scale(1)", boxShadow: isSpeaking ? "0 0 0 24px var(--sage-soft)" : "none" }}
+          className="size-56 rounded-full bg-[#E6F3FC] transition-transform duration-300 ease-out"
+          style={{
+            transform: isSpeaking ? "scale(1.12)" : "scale(1)",
+            boxShadow: isSpeaking
+              ? "0 0 0 28px #F1F8FD, 0 0 0 56px #F7FBFE"
+              : "0 0 0 28px #F1F8FD",
+          }}
           aria-hidden="true"
-        >
-          <img src="/ora-logo.png" alt="" width={120} height={120} className="size-28 object-contain" />
-        </div>
+        />
       </div>
       <p className="sr-only" aria-live="polite">
         {connected ? (isSpeaking ? "Ora is speaking" : "Ora is listening") : "Connecting"}
       </p>
-      <div className="flex w-full max-w-md overflow-hidden rounded-2xl border border-line bg-card">
+      <div className="flex w-full max-w-md overflow-hidden rounded-2xl border border-[#E6E6E6] bg-white">
         <button
           type="button"
           onClick={() => setMuted(!isMuted)}
-          className="flex h-20 flex-1 items-center justify-center gap-2 text-ink hover:bg-sage-soft"
+          className="flex h-20 flex-1 items-center justify-center gap-2 text-ink hover:bg-[#F1F8FD]"
         >
           {isMuted ? <MicOff className="size-5" aria-hidden="true" /> : <Mic className="size-5" aria-hidden="true" />}
           {isMuted ? "Unmute" : "Mute"}
@@ -110,7 +108,7 @@ function CallStep({ seconds }: { seconds: number }) {
         <button
           type="button"
           onClick={() => endSession()}
-          className="flex h-20 flex-1 items-center justify-center gap-2 border-l border-line text-ink hover:bg-sage-soft"
+          className="flex h-20 flex-1 items-center justify-center gap-2 border-l border-[#E6E6E6] text-ink hover:bg-[#F1F8FD]"
         >
           <Square className="size-4 fill-current" aria-hidden="true" />
           End call
@@ -172,7 +170,7 @@ function Stage({
 export default function CallScreen() {
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="flex min-h-dvh flex-col bg-bg text-ink">
+    <div className="flex min-h-dvh flex-col bg-white text-ink">
       <style>{"elevenlabs-convai{display:none !important}"}</style>
       <TopBar />
       <ConversationProvider
