@@ -2,8 +2,9 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { Menu, Moon, Phone, Sun, X } from "lucide-react";
 
 const CONTACT_EMAIL = "trinh@oracompanion.com";
-// Formspree form URL, set in Vercel as VITE_SIGNUP_ENDPOINT (https://formspree.io/f/xxxx).
-const SIGNUP_ENDPOINT = import.meta.env.VITE_SIGNUP_ENDPOINT as string | undefined;
+// Formspree form URL (public). Can be overridden with VITE_SIGNUP_ENDPOINT.
+const SIGNUP_ENDPOINT =
+  (import.meta.env.VITE_SIGNUP_ENDPOINT as string | undefined) || "https://formspree.io/f/mgakdpoe";
 const STORAGE_KEY = "ora-early-access-email";
 
 const NAV = [
