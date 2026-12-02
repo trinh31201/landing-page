@@ -4,7 +4,7 @@ import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 
 const DESCRIPTION =
-  "Ora is an AI coach for acne that keeps coming back. Talk it through, see your patterns and possible triggers, and understand your skin. Not a doctor.";
+  "Ora is your personal AI acne coach. Talk it through, discover possible acne triggers and understand your skin. Not a doctor.";
 
 const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("ora-theme");var dark=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(dark){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}}catch(e){}})();`;
 
@@ -13,15 +13,15 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Ora – AI coach for acne that keeps coming back" },
+      { title: "Ora – Your Personal AI Acne Coach" },
       { name: "description", content: DESCRIPTION },
       { name: "theme-color", content: "#FAF6F0", media: "(prefers-color-scheme: light)" },
       { name: "theme-color", content: "#1A221E", media: "(prefers-color-scheme: dark)" },
-      { property: "og:title", content: "Ora – AI coach for acne that keeps coming back" },
+      { property: "og:title", content: "Ora – Your Personal AI Acne Coach" },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Ora – AI coach for acne that keeps coming back" },
+      { name: "twitter:title", content: "Ora – Your Personal AI Acne Coach" },
       { name: "twitter:description", content: DESCRIPTION },
     ],
     links: [
