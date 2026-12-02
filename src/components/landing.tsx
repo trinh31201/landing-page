@@ -1,7 +1,10 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Menu, Moon, Phone, Sun, X } from "lucide-react";
 
-const CONTACT_EMAIL = "hello@ora.app";
+const CONTACT_EMAIL = "trinh@oracompanion.com";
+// Formspree form URL (public). Can be overridden with VITE_SIGNUP_ENDPOINT.
+const SIGNUP_ENDPOINT =
+  (import.meta.env.VITE_SIGNUP_ENDPOINT as string | undefined) || "https://formspree.io/f/mgakdpoe";
 const STORAGE_KEY = "ora-early-access-email";
 
 const NAV = [
@@ -145,28 +148,26 @@ function SignupForm({
     }
     setError("");
     setPending(true);
-    const body = new URLSearchParams();
-    for (const [key, value] of data.entries()) body.append(key, String(value));
-    let stored = false;
-    try {
-      localStorage.setItem(STORAGE_KEY, email);
-      stored = true;
-    } catch {
-      stored = false;
-    }
     let posted = false;
-    try {
-      const response = await fetch("/", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-      });
-      posted = response.ok;
-    } catch {
-      posted = false;
+    if (SIGNUP_ENDPOINT) {
+      try {
+        const response = await fetch(SIGNUP_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ email, _subject: "New Ora signup" }),
+        });
+        posted = response.ok;
+      } catch {
+        posted = false;
+      }
     }
     setPending(false);
-    if (stored || posted) {
+    if (posted) {
+      try {
+        localStorage.setItem(STORAGE_KEY, email);
+      } catch {
+        // Saving locally is optional.
+      }
       onSubmitted(email);
       return;
     }
@@ -198,14 +199,9 @@ function SignupForm({
   return (
     <form
       name="early-access"
-      method="POST"
-      action="/"
-      data-netlify="true"
-      data-netlify-honeypot="bot-field"
       onSubmit={onSubmit}
       noValidate
     >
-      <input type="hidden" name="form-name" value="early-access" />
       <p className="hp-field" aria-hidden="true">
         <label>
           Don’t fill this out if you’re human: <input name="bot-field" tabIndex={-1} autoComplete="off" />
