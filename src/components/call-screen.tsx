@@ -215,14 +215,18 @@ function ConversationView({
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    startSession({ agentId: AGENT_ID }).catch(() => {
-      setError(
-        mode === "call"
-          ? "We couldn’t start the call. Please allow microphone access in your browser and try again."
-          : "We couldn’t start the chat. Please try again.",
-      );
-      onEnded();
-    });
+    (async () => {
+      try {
+        await startSession({ agentId: AGENT_ID });
+      } catch {
+        setError(
+          mode === "call"
+            ? "We couldn’t start the call. Please allow microphone access in your browser and try again."
+            : "We couldn’t start the chat. Please try again.",
+        );
+        onEnded();
+      }
+    })();
   }, [mode, onEnded, setError, startSession]);
 
   // The first typed message goes out as soon as the chat connects.
