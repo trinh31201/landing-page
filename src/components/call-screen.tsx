@@ -9,6 +9,9 @@ import {
 import { ArrowUp, Mic, MicOff, Phone, Square } from "lucide-react";
 
 const AGENT_ID = "agent_0801m8jr36r3eywrvkmy8grnsg6a";
+// Formspree form (public). Feedback arrives in the same inbox as signups.
+const FEEDBACK_ENDPOINT =
+  (import.meta.env.VITE_SIGNUP_ENDPOINT as string | undefined) || "https://formspree.io/f/mgakdpoe";
 
 type Mode = "idle" | "chat" | "call";
 type ChatMessage = { id: number; from: "ora" | "user"; text: string };
@@ -120,6 +123,109 @@ function Composer({
             <ArrowUp className="size-5" aria-hidden="true" />
           </button>
         </div>
+      </div>
+    </form>
+  );
+}
+
+function FeedbackCard({
+  mode,
+  seconds,
+  onDone,
+}: {
+  mode: "chat" | "call";
+  seconds: number;
+  onDone: () => void;
+}) {
+  const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!message.trim() || state === "sending") return;
+    setState("sending");
+    try {
+      const response = await fetch(FEEDBACK_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          _subject: "Ora feedback",
+          type: "feedback",
+          feedback: message.trim(),
+          ...(email.trim() ? { email: email.trim() } : {}),
+          conversation: mode,
+          call_seconds: mode === "call" ? seconds : undefined,
+        }),
+      });
+      setState(response.ok ? "sent" : "error");
+    } catch {
+      setState("error");
+    }
+  }
+
+  if (state === "sent") {
+    return (
+      <section className="mt-4 rounded-[1.75rem] border border-[#E6E6E6] bg-white p-6 text-center shadow-[0_8px_24px_rgba(38,48,43,0.08)] sm:p-8">
+        <h2 className="font-display text-2xl font-bold text-ink">Thank you!</h2>
+        <p className="mt-2 text-lg text-muted">I read every message myself, and it helps me shape Ora.</p>
+        <button
+          type="button"
+          onClick={onDone}
+          className="btn-action mt-5 inline-flex h-12 items-center rounded-xl px-6 text-base font-medium"
+        >
+          Start a new conversation
+        </button>
+      </section>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      className="mt-4 rounded-[1.75rem] border border-[#E6E6E6] bg-white p-6 shadow-[0_8px_24px_rgba(38,48,43,0.08)] sm:p-8"
+    >
+      <h2 className="font-display text-2xl font-bold text-ink">Thank you for talking with Ora.</h2>
+      <label htmlFor="feedback-message" className="mt-2 block text-lg text-muted">
+        What do you want Ora to do better?
+      </label>
+      <textarea
+        id="feedback-message"
+        value={message}
+        onChange={(event) => setMessage(event.target.value)}
+        rows={3}
+        placeholder="What felt off, what was missing, or what would help you more"
+        className="mt-4 block w-full resize-none rounded-2xl border border-[#E6E6E6] px-5 py-4 text-lg text-ink outline-none placeholder:text-[#8A948E] focus:border-ink"
+      />
+      <label htmlFor="feedback-email" className="sr-only">
+        Email (optional)
+      </label>
+      <input
+        id="feedback-email"
+        type="email"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        autoComplete="email"
+        placeholder="Your email, if you’d like me to reply (optional)"
+        className="mt-3 block h-13 w-full rounded-2xl border border-[#E6E6E6] px-5 text-lg text-ink outline-none placeholder:text-[#8A948E] focus:border-ink"
+      />
+      {state === "error" ? (
+        <p role="alert" className="mt-3 text-sm font-medium text-ink">
+          That didn’t send. Please try again, or email trinh@oracompanion.com.
+        </p>
+      ) : null}
+      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <button
+          type="submit"
+          disabled={!message.trim() || state === "sending"}
+          className="h-12 rounded-full bg-ink px-8 text-base font-semibold text-white disabled:bg-[#B5BBB8]"
+        >
+          {state === "sending" ? "Sending…" : "Send feedback"}
+        </button>
+        <button type="button" onClick={onDone} className="text-base text-muted underline underline-offset-4">
+          Skip
+        </button>
+        <span className="text-sm text-muted sm:ml-auto">I read every message myself.</span>
       </div>
     </form>
   );
@@ -341,15 +447,7 @@ function ConversationView({
         <div ref={bottomRef} />
       </div>
       {ended ? (
-        <div className="flex flex-col items-center gap-3 py-2">
-          <button
-            type="button"
-            onClick={onRestart}
-            className="btn-action inline-flex h-12 items-center rounded-xl px-6 text-base font-medium"
-          >
-            Start a new conversation
-          </button>
-        </div>
+        <FeedbackCard mode={mode} seconds={seconds} onDone={onRestart} />
       ) : (
         <Composer
           onSend={handleSend}
