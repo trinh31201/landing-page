@@ -8,11 +8,14 @@ export const Route = createFileRoute("/terms")({
 
 function Terms() {
   return (
-    <LegalPage title="Terms of Use" updated="December 1, 2026">
+    <LegalPage title="Terms of Use" updated="December 4, 2026">
       <p>
         These terms apply when you use Ora, including our website at oracompanion.com and our voice and chat
         coach. By using our services, you agree to them. If you don’t agree, please don’t use Ora.
       </p>
+
+      <h2>Who we are</h2>
+      <p>Ora is run by Trinh Dinh. “We” and “us” in these terms mean Trinh Dinh.</p>
 
       <h2>What Ora is</h2>
       <p>
@@ -26,6 +29,10 @@ function Terms() {
       <p>
         Do not use Ora in a medical emergency. If you think you have a medical emergency, or you have a severe
         or fast-changing skin reaction, contact a doctor or your local emergency number right away.
+      </p>
+      <p>
+        If you’re thinking about harming yourself, or you feel you can’t stay safe, stop using Ora and contact
+        your local emergency number or a crisis line right away.
       </p>
 
       <h2>AI can make mistakes</h2>
@@ -46,15 +53,29 @@ function Terms() {
 
       <h2>Your content</h2>
       <p>
-        What you say to Ora stays yours. You allow us to process it to run Ora, to find patterns for you, and to
-        improve our service, as described in our <a href="/privacy">Privacy Policy</a>.
+        What you say to Ora stays yours. When you talk or chat with Ora, your conversation is saved and recorded,
+        including any photos or files you share. You allow us to process it to run Ora, to find patterns for you,
+        and to improve our service. The founder may read conversations for these purposes. We never sell your
+        content. You can ask us to delete it anytime. See our <a href="/privacy">Privacy Policy</a> for details.
       </p>
+
+      <h2>Third-party services</h2>
+      <p>
+        Ora uses third-party services, including ElevenLabs and Anthropic, to run voice, chat and AI features.
+        Their availability can affect Ora.
+      </p>
+
+      <h2>Feedback</h2>
+      <p>If you send us feedback or ideas, we may use them to improve Ora without owing you anything.</p>
 
       <h2>Early access</h2>
       <p>
         Ora is in early access and is free for now. Features can change, break, or be removed, and we may change
         or end the service at any time.
       </p>
+
+      <h2>Suspending access</h2>
+      <p>We may suspend or end your access if you break these terms or misuse Ora.</p>
 
       <h2>No guarantees and limits of liability</h2>
       <p>
