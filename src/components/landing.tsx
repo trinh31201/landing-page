@@ -525,6 +525,30 @@ export function Landing() {
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="font-medium">© 2026 Ora</p>
+            <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              <a href="/privacy" className="underline underline-offset-4">
+                Privacy
+              </a>
+              <a href="/terms" className="underline underline-offset-4">
+                Terms
+              </a>
+              <a
+                href="https://www.linkedin.com/company/oracompanion/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4"
+              >
+                Ora on LinkedIn
+              </a>
+              <a
+                href="https://www.linkedin.com/in/trinh312/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-4"
+              >
+                Founder on LinkedIn
+              </a>
+            </nav>
           </div>
           <p className="mt-6 max-w-3xl text-sm leading-relaxed text-muted">
             Ora is a general wellness coach, not a medical device or medical service. It doesn’t diagnose, treat or

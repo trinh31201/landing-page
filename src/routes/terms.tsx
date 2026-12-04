@@ -92,7 +92,7 @@ function Terms() {
 
       <h2>Contact</h2>
       <p>
-        Questions? Email <a href="mailto:trinh@oracompanion.com">trinh@oracompanion.com</a>.
+        Questions? Email <a href="mailto:trinh@oracompanion.com">trinh@oracompanion.com</a>, or message me on <a href="https://www.linkedin.com/in/trinh312/" target="_blank" rel="noopener noreferrer">LinkedIn</a>.
       </p>
     </LegalPage>
   );
