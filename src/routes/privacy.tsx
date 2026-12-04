@@ -8,10 +8,10 @@ export const Route = createFileRoute("/privacy")({
 
 function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="December 1, 2026">
+    <LegalPage title="Privacy Policy" updated="December 4, 2026">
       <p>
         This policy explains what information Ora collects, how we use it, and the choices you have. “Ora”, “we”,
-        and “us” mean the Ora service at oracompanion.com.
+        and “us” mean the Ora service at oracompanion.com, run by Trinh Dinh.
       </p>
 
       <h2>What we collect</h2>
@@ -28,9 +28,20 @@ function Privacy() {
           may store audio recordings of calls.
         </li>
         <li>
+          <b>Photos and files</b> you choose to share in chat, such as skin photos or test results.
+        </li>
+        <li>
+          <b>Summaries Ora creates after each conversation</b>, such as your possible triggers, next step, and
+          whether you mentioned pregnancy or distress (used to keep Ora safe).
+        </li>
+        <li>
           <b>Basic technical data</b>, such as your browser and device type, and how you use the site.
         </li>
       </ul>
+      <p>
+        Because your conversations can include health information, we ask for your consent before your first
+        conversation. You can withdraw it at any time by asking us to delete your data.
+      </p>
 
       <h2>Microphone</h2>
       <p>
@@ -40,19 +51,37 @@ function Privacy() {
 
       <h2>How we use it</h2>
       <ul>
-        <li>To run Ora: hear you, respond, and remember what you have told it.</li>
+        <li>To run Ora: hear you, respond, and remember what you have told it during the conversation.</li>
         <li>To look for patterns and possible triggers in your story.</li>
         <li>To contact you about early access.</li>
         <li>To fix problems, keep Ora safe, and improve the service.</li>
+        <li>
+          The founder may read conversations to improve Ora, fix mistakes and keep it safe. Only the founder has
+          access, and conversations are never shared publicly without your permission.
+        </li>
       </ul>
-      <p>We do not sell your personal information.</p>
+      <p>
+        We do not sell your personal information. We don’t use your conversations to train our own AI models. Our
+        providers handle data under their own terms.
+      </p>
 
       <h2>Who processes your data</h2>
+      <p>We use service providers to run Ora:</p>
+      <ul>
+        <li>
+          <b>ElevenLabs</b> runs Ora’s voice and chat, and stores conversation transcripts and recordings.
+        </li>
+        <li>
+          <b>Anthropic</b> provides the AI model that writes Ora’s replies, so it processes the text of your
+          conversations.
+        </li>
+        <li>
+          <b>Vercel</b> hosts our website.
+        </li>
+      </ul>
       <p>
-        We use service providers to run Ora. Your voice is processed in real time by our voice AI provider,
-        ElevenLabs, and our website is hosted on Vercel. These providers handle data for us under their own
-        terms and privacy policies. We share only what is needed to run Ora. We may also share information if the
-        law requires it.
+        These providers handle data for us under their own terms and privacy policies. We share only what is needed
+        to run Ora. We may also share information if the law requires it.
       </p>
 
       <h2>Where your data goes</h2>
@@ -63,7 +92,8 @@ function Privacy() {
 
       <h2>How long we keep it</h2>
       <p>
-        We keep your information for as long as we need it to run Ora, or until you ask us to delete it.
+        We keep conversations, transcripts and recordings for up to 90 days, then delete them automatically. We
+        keep your email until you unsubscribe or ask us to delete it.
       </p>
 
       <h2>Your choices</h2>
