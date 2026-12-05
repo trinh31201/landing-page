@@ -92,3 +92,8 @@ begin
     on conflict (conversation_id) do nothing;
   end if;
 end $$;
+
+-- 4. Let signed-in users reach the tables through the API (row level security above
+--    still limits each user to their own rows). Visitors who aren't signed in get nothing.
+grant select, insert, update, delete on public.ora_conversations to authenticated;
+grant select, insert, update, delete on public.ora_memory to authenticated;
