@@ -1,7 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { mergeMemory, type Memory } from "./ora-merge.server";
 
-export const ORA_AGENT_ID = "agent_0801m8jr36r3eywrvkmy8grnsg6a";
+// A dev copy of the agent can be used locally via VITE_ORA_AGENT_ID.
+export const ORA_AGENT_ID = process.env.VITE_ORA_AGENT_ID?.trim() || "agent_0801m8jr36r3eywrvkmy8grnsg6a";
 const ELEVENLABS_API = "https://api.elevenlabs.io/v1/convai/conversations";
 
 export type TranscriptLine = { from: "ora" | "user"; text: string };
