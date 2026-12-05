@@ -81,6 +81,12 @@ function recentMessages(messages: ChatMessage[]) {
   return text || "None.";
 }
 
+function formatTime(total: number) {
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, "0")} : ${String(s).padStart(2, "0")}`;
+}
+
 function TypingDots() {
   return (
     <div className="flex items-start gap-4" role="status" aria-label="Ora is typing">
@@ -296,6 +302,15 @@ function Thread({
     if (idle) start("chat");
   }
 
+  // Count the call time while a voice session is connected.
+  const [callSeconds, setCallSeconds] = useState(0);
+  useEffect(() => {
+    if (mode !== "call" || !connected) return;
+    setCallSeconds(0);
+    const id = window.setInterval(() => setCallSeconds((n) => n + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [mode, connected]);
+
   function talk() {
     setMode("call");
     if (!idle) endSession(); // close the chat session; the effect above opens the voice one
@@ -307,7 +322,7 @@ function Thread({
   }
 
   const inCall = mode === "call";
-  const callLabel = connected ? (isSpeaking ? "Ora is speaking" : "Listening…") : "Connecting…";
+  const callLabel = connected ? `Call started · ${formatTime(callSeconds)}` : "Connecting…";
 
   const left = inCall ? (
     <button
@@ -349,6 +364,26 @@ function Thread({
 
   return (
     <main className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-5 pb-6 sm:px-8">
+      {inCall ? (
+        <>
+          <p className="mt-2 text-center text-lg text-[#7A857F]" role="status">
+            {callLabel}
+          </p>
+          <div className="mt-6 mb-4 flex justify-center">
+            <div
+              className="size-24 rounded-full transition-transform duration-300 ease-out"
+              style={{
+                ...ORB_STYLE,
+                transform: isSpeaking ? "scale(1.12)" : "scale(1)",
+                boxShadow: isSpeaking
+                  ? "0 0 0 14px #F1F8FD, 0 0 0 28px #F7FBFE"
+                  : "0 0 0 10px #F1F8FD",
+              }}
+              aria-hidden="true"
+            />
+          </div>
+        </>
+      ) : null}
       {!ready ? (
         <div className="flex-1" />
       ) : messages.length === 0 && !inCall ? (
@@ -373,23 +408,6 @@ function Thread({
           typing={typing}
         />
       )}
-
-      {inCall ? (
-        <div className="mb-4 flex items-center justify-center gap-4" role="status">
-          <span
-            className="size-14 rounded-full transition-transform duration-300 ease-out"
-            style={{
-              ...ORB_STYLE,
-              transform: isSpeaking ? "scale(1.12)" : "scale(1)",
-              boxShadow: isSpeaking
-                ? "0 0 0 10px #F1F8FD, 0 0 0 20px #F7FBFE"
-                : "0 0 0 8px #F1F8FD",
-            }}
-            aria-hidden="true"
-          />
-          <span className="text-lg text-[#7A857F]">{callLabel}</span>
-        </div>
-      ) : null}
 
       {error ? (
         <p role="alert" className="mb-3 text-center text-sm font-medium text-ink">
