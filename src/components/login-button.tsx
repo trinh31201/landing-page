@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LogOut, Mail, X } from "lucide-react";
+import { APP_URL, browserHostKind } from "@/lib/app-host";
 import { getSupabase, useSupabaseSession } from "@/lib/supabase";
+
+/** Remembered across the sign-in round trip; /auth/callback returns here afterwards. */
+export const LOGIN_NEXT_KEY = "ora-login-next";
 
 function GoogleIcon() {
   return (
@@ -22,7 +26,16 @@ export function LoginButton() {
   const [mounted, setMounted] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+    // The landing page's "Log in" links here with ?login=1: open the panel straight away.
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("login") === "1") {
+      setOpen(true);
+      url.searchParams.delete("login");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -40,12 +53,29 @@ export function LoginButton() {
     };
   }, [open]);
 
+  // Logging in happens on the app; the landing page just links there.
+  if (mounted && browserHostKind() === "landing") {
+    return (
+      <a
+        href={`${APP_URL}/?login=1`}
+        className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink hover:bg-ink/5"
+      >
+        Log in
+      </a>
+    );
+  }
+
   const supabase = mounted ? getSupabase() : null;
   if (!supabase || !ready) return null;
 
-  const redirectTo = window.location.href.split("#")[0];
+  // Supabase only redirects to allow-listed URLs, so always come back through /auth/callback.
+  const redirectTo = `${window.location.origin}/auth/callback`;
+  function rememberPage() {
+    window.localStorage.setItem(LOGIN_NEXT_KEY, window.location.pathname + window.location.search);
+  }
 
   async function google() {
+    rememberPage();
     await supabase!.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
   }
 
@@ -53,6 +83,7 @@ export function LoginButton() {
     event.preventDefault();
     if (!email.trim() || state === "sending") return;
     setState("sending");
+    rememberPage();
     const { error } = await supabase!.auth.signInWithOtp({
       email: email.trim(),
       options: { emailRedirectTo: redirectTo },
