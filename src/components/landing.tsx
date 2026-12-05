@@ -246,7 +246,7 @@ function SignupForm({
   );
 }
 
-export function Landing({ talkHref = "/talk" }: { talkHref?: string } = {}) {
+export function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [submitted, setSubmitted] = useState<string | null>(null);
 
@@ -361,7 +361,7 @@ export function Landing({ talkHref = "/talk" }: { talkHref?: string } = {}) {
             <div className="mx-auto mt-8 flex max-w-xl flex-col items-center gap-3">
               <p className="text-lg font-medium text-ink">Curious to find the first clue for your acne?</p>
               <a
-                href={talkHref}
+                href="/talk"
                 className="btn-action inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-medium"
               >
                 <Phone className="size-5 shrink-0" aria-hidden="true" />
