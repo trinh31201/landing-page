@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, LogOut, Trash2, X } from "lucide-react";
+import { LogOut, Trash2, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabase, useSupabaseSession } from "@/lib/supabase";
 
@@ -61,22 +61,13 @@ function Avatar({ user, size }: { user: User; size: string }) {
   );
 }
 
-const fieldClass =
-  "block h-12 w-full rounded-xl border border-line px-4 text-base outline-none focus:border-ink";
-const primaryClass =
-  "inline-flex h-12 w-full items-center justify-center rounded-xl bg-ink text-sm font-medium text-bg disabled:bg-[#B5BBB8]";
 const secondaryClass =
   "inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-line text-sm font-medium text-ink hover:bg-ink/5";
 
-/** Centered login dialog: Google, or a 6-digit code sent by email. One flow for log in and sign up. */
+/** Centered login dialog: Continue with Google. The first login creates the account. */
 function LoginDialog({ onClose }: { onClose: () => void }) {
   const supabase = getSupabase()!;
-  const [step, setStep] = useState<"start" | "code">("start");
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [resent, setResent] = useState(false);
 
   async function google() {
     setError(null);
@@ -87,46 +78,8 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
     if (error) setError("Google sign-in didn’t start. Please try again.");
   }
 
-  async function sendCode(event?: FormEvent) {
-    event?.preventDefault();
-    const address = email.trim();
-    if (!address || busy) return;
-    setBusy(true);
-    setError(null);
-    const { error } = await supabase.auth.signInWithOtp({
-      email: address,
-      options: { shouldCreateUser: true },
-    });
-    setBusy(false);
-    if (error) {
-      setError(
-        error.status === 429
-          ? "Too many tries. Please wait a minute, then try again."
-          : "We couldn’t send the code. Check the email address and try again.",
-      );
-      return;
-    }
-    if (step === "code") setResent(true);
-    setStep("code");
-  }
-
-  async function verify(event: FormEvent) {
-    event.preventDefault();
-    const token = code.replace(/\D/g, "");
-    if (token.length < 6 || busy) return;
-    setBusy(true);
-    setError(null);
-    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token, type: "email" });
-    setBusy(false);
-    if (error) {
-      setError("That code didn’t work. Check it, or send a new one.");
-      return;
-    }
-    onClose();
-  }
-
   return (
-    <Modal label="Log in to Ora" onClose={onClose}>
+    <Modal label="Log in" onClose={onClose}>
       <img
         src="/ora-logo.png"
         alt=""
@@ -134,96 +87,16 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
         height={48}
         className="mx-auto size-12 object-contain"
       />
-      {step === "start" ? (
-        <>
-          <h2 className="mt-4 text-center font-display text-2xl font-semibold">
-            Log in for a more personalized experience
-          </h2>
-          <p className="mt-2 text-center text-sm text-muted">
-            Includes long-term memory and access to new features.
-          </p>
-          <button type="button" onClick={google} className={`${secondaryClass} mt-6`}>
-            <GoogleIcon />
-            Continue with Google
-          </button>
-          <div className="my-5 flex items-center gap-3 text-xs text-muted">
-            <span className="h-px flex-1 bg-line" />
-            OR
-            <span className="h-px flex-1 bg-line" />
-          </div>
-          <form onSubmit={sendCode}>
-            <label htmlFor="login-email" className="sr-only">
-              Email address
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="Email address"
-              className={fieldClass}
-            />
-            <button type="submit" disabled={busy} className={`${primaryClass} mt-3`}>
-              {busy ? "Sending…" : "Continue with email"}
-            </button>
-          </form>
-        </>
-      ) : (
-        <>
-          <h2 className="mt-4 text-center font-display text-2xl font-semibold">Check your email</h2>
-          <p className="mt-2 text-center text-sm text-muted">
-            We sent a code to <span className="font-medium text-ink">{email.trim()}</span>
-          </p>
-          <form onSubmit={verify} className="mt-6">
-            <label htmlFor="login-code" className="sr-only">
-              Code
-            </label>
-            <input
-              id="login-code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              autoFocus
-              maxLength={10}
-              value={code}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-              placeholder="Enter code"
-              className={`${fieldClass} text-center tracking-[0.4em]`}
-            />
-            <button
-              type="submit"
-              disabled={busy || code.length < 6}
-              className={`${primaryClass} mt-3`}
-            >
-              {busy ? "Checking…" : "Continue"}
-            </button>
-          </form>
-          <div className="mt-4 flex items-center justify-between text-sm">
-            <button
-              type="button"
-              onClick={() => {
-                setStep("start");
-                setCode("");
-                setError(null);
-                setResent(false);
-              }}
-              className="inline-flex items-center gap-1 text-muted hover:text-ink"
-            >
-              <ArrowLeft className="size-4" aria-hidden="true" />
-              Use another email
-            </button>
-            <button
-              type="button"
-              onClick={() => sendCode()}
-              disabled={busy}
-              className="text-muted underline underline-offset-4 hover:text-ink"
-            >
-              {resent ? "Sent again" : "Resend code"}
-            </button>
-          </div>
-        </>
-      )}
+      <h2 className="mt-4 text-center font-display text-2xl font-semibold">
+        Log in for a more personalized experience
+      </h2>
+      <p className="mt-2 text-center text-sm text-muted">
+        Includes long-term memory and access to new features.
+      </p>
+      <button type="button" onClick={google} className={`${secondaryClass} mt-6`}>
+        <GoogleIcon />
+        Continue with Google
+      </button>
       {error ? (
         <p role="alert" className="mt-4 text-center text-sm font-medium">
           {error}
