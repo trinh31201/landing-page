@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/talk")({
@@ -21,17 +21,15 @@ export const Route = createFileRoute("/talk")({
 });
 
 function TalkPage() {
-  // The call screen uses the microphone, so it only loads in the browser.
-  const [Screen, setScreen] = useState<ComponentType | null>(null);
+  // Ora now lives at app.oracompanion.com. Send old /talk links there.
   useEffect(() => {
-    let active = true;
-    import("@/components/call-screen").then((mod) => {
-      if (active) setScreen(() => mod.default);
-    });
-    return () => {
-      active = false;
-    };
+    window.location.replace("https://app.oracompanion.com");
   }, []);
-  if (!Screen) return <div className="min-h-dvh bg-white" />;
-  return <Screen />;
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-white p-6 text-center">
+      <p>
+        Taking you to Ora… <a href="https://app.oracompanion.com">Open Ora</a>
+      </p>
+    </div>
+  );
 }
