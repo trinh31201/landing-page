@@ -227,6 +227,7 @@ function Thread({
   sessionKindRef,
   error,
   setError,
+  userId,
 }: {
   messages: ChatMessage[];
   ready: boolean;
@@ -240,6 +241,7 @@ function Thread({
   sessionKindRef: { current: Mode | null };
   error: string | null;
   setError: (message: string | null) => void;
+  userId: string;
 }) {
   const { status } = useConversationStatus();
   const { startSession, endSession, sendUserMessage } = useConversationControls();
@@ -261,6 +263,8 @@ function Thread({
       try {
         startSession({
           agentId: AGENT_ID,
+          // Shows as the user in ElevenLabs' conversation history; matches the Supabase account.
+          userId,
           textOnly: kind === "chat",
           dynamicVariables: { ...variables, greeting, recent_messages: recentMessages(messages) },
         });
@@ -274,7 +278,7 @@ function Thread({
         if (kind === "call") setMode("chat");
       }
     },
-    [continuing, messages, sessionKindRef, setError, setMode, startSession, variables],
+    [continuing, messages, sessionKindRef, setError, setMode, startSession, userId, variables],
   );
 
   // Talk mode: once any chat session has closed, open a voice session. It starts on the next
@@ -594,6 +598,7 @@ function Stage() {
         sessionKindRef={sessionKindRef}
         error={error}
         setError={setError}
+        userId={session?.user.id ?? ""}
       />
     </ConversationProvider>
   );
