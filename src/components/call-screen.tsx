@@ -311,6 +311,7 @@ function Thread({
   sessionKindRef,
   error,
   setError,
+  loggedIn,
 }: {
   items: ThreadItem[];
   mode: Mode;
@@ -320,6 +321,7 @@ function Thread({
   sessionKindRef: { current: Mode | null };
   error: string | null;
   setError: (message: string | null) => void;
+  loggedIn: boolean;
 }) {
   const { status } = useConversationStatus();
   const { startSession, endSession, sendUserMessage } = useConversationControls();
@@ -493,7 +495,7 @@ function Thread({
         </p>
       ) : null}
 
-      {showFeedback ? (
+      {showFeedback && !loggedIn ? (
         <FeedbackCard mode={mode} seconds={0} onDone={() => setShowFeedback(false)} />
       ) : (
         <Composer
@@ -505,10 +507,15 @@ function Thread({
         />
       )}
       <p className="mt-4 text-center text-sm text-muted">
-        Ora can make mistakes. Always double-check info. ·{" "}
-        <button type="button" onClick={() => setShowFeedback(true)} className="underline underline-offset-4">
-          Share feedback
-        </button>
+        Ora can make mistakes. Always double-check info.
+        {loggedIn ? null : (
+          <>
+            {" · "}
+            <button type="button" onClick={() => setShowFeedback(true)} className="underline underline-offset-4">
+              Share feedback
+            </button>
+          </>
+        )}
       </p>
       {!continuing ? <SmallPrint /> : null}
     </main>
@@ -636,6 +643,7 @@ function Stage() {
         sessionKindRef={sessionKindRef}
         error={error}
         setError={setError}
+        loggedIn={Boolean(userId)}
       />
     </ConversationProvider>
   );
