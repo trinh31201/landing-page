@@ -650,10 +650,14 @@ function Stage() {
 }
 
 export default function CallScreen() {
+  // Logging in or out starts a fresh page: the open session ends and nothing from the
+  // previous account (or the logged-out visit) stays on screen.
+  const { ready, session } = useSupabaseSession();
+  const account = session?.user.id ?? "guest";
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-white text-ink">
       <TopBar />
-      <Stage />
+      {ready ? <Stage key={account} /> : <div className="flex-1" />}
     </div>
   );
 }
