@@ -29,42 +29,50 @@ export const NEW_VISITOR_VARIABLES: OraVariables = {
 
 export type OraMemory = { conversations: ConversationRow[]; variables: OraVariables };
 
-const tokenInput = z.object({ token: z.string().min(1) });
-const conversationInput = tokenInput.extend({
+export const tokenInput = z.object({ token: z.string().min(1) });
+export const conversationInput = tokenInput.extend({
   conversationId: z.string().min(1).max(200),
   mode: z.enum(["chat", "call"]),
 });
+export const saveMemoryInput = conversationInput.extend({
+  user_profile: z.string().trim().min(1).max(12000),
+  analysis: z.string().trim().min(1).max(12000),
+});
 
 /** Link a conversation that just started to the signed-in user. */
+export async function recordConversationFor(data: z.infer<typeof conversationInput>) {
+  const { userClient, ensureConversation } = await import("./ora-memory.server");
+  const { supabase, userId } = await userClient(data.token);
+  await ensureConversation(supabase, userId, data.conversationId, data.mode);
+  return { ok: true };
+}
+
+/** Save the merged profile and analysis Ora wrote during the conversation (its update_memory tool). */
+export async function saveMemoryFromOraFor(data: z.infer<typeof saveMemoryInput>) {
+  const { userClient, ensureConversation, saveMemory } = await import("./ora-memory.server");
+  const { supabase, userId } = await userClient(data.token);
+  await ensureConversation(supabase, userId, data.conversationId, data.mode);
+  await saveMemory(
+    supabase,
+    userId,
+    { user_profile: data.user_profile, analysis: data.analysis },
+    "ora_tool",
+  );
+  // Ora already folded this conversation in, so the server's merge skips it.
+  await supabase
+    .from("ora_conversations")
+    .update({ memory_merged: true })
+    .eq("conversation_id", data.conversationId);
+  return { ok: true };
+}
+
 export const recordConversation = createServerFn({ method: "POST" })
   .inputValidator(conversationInput)
-  .handler(async ({ data }) => {
-    const { userClient, ensureConversation } = await import("./ora-memory.server");
-    const { supabase, userId } = await userClient(data.token);
-    await ensureConversation(supabase, userId, data.conversationId, data.mode);
-    return { ok: true };
-  });
+  .handler(({ data }) => recordConversationFor(data));
 
-/** Ora's update_memory tool: save the merged profile and analysis Ora wrote during the conversation. */
 export const saveMemoryFromOra = createServerFn({ method: "POST" })
-  .inputValidator(
-    conversationInput.extend({
-      user_profile: z.string().trim().min(1).max(12000),
-      analysis: z.string().trim().min(1).max(12000),
-    }),
-  )
-  .handler(async ({ data }) => {
-    const { userClient, ensureConversation, saveMemory } = await import("./ora-memory.server");
-    const { supabase, userId } = await userClient(data.token);
-    await ensureConversation(supabase, userId, data.conversationId, data.mode);
-    await saveMemory(supabase, userId, { user_profile: data.user_profile, analysis: data.analysis }, "ora_tool");
-    // Ora already folded this conversation in, so the server's merge skips it.
-    await supabase
-      .from("ora_conversations")
-      .update({ memory_merged: true })
-      .eq("conversation_id", data.conversationId);
-    return { ok: true };
-  });
+  .inputValidator(saveMemoryInput)
+  .handler(({ data }) => saveMemoryFromOraFor(data));
 
 /**
  * The user's saved conversations and Ora's memory of them. Conversations that finished since the
@@ -72,33 +80,37 @@ export const saveMemoryFromOra = createServerFn({ method: "POST" })
  */
 export const loadMemory = createServerFn({ method: "POST" })
   .inputValidator(tokenInput)
-  .handler(async ({ data }): Promise<OraMemory> => {
-    const server = await import("./ora-memory.server");
-    const { supabase, userId, userName } = await server.userClient(data.token);
+  .handler(({ data }) => loadMemoryFor(data));
 
-    const conversations = await server.listConversations(supabase);
-    await server.syncPending(supabase, conversations);
-    const memory = await server.mergeUnmerged(supabase, userId, conversations);
+export async function loadMemoryFor(data: z.infer<typeof tokenInput>): Promise<OraMemory> {
+  const server = await import("./ora-memory.server");
+  const { supabase, userId, userName } = await server.userClient(data.token);
 
-    // A conversation with no messages isn't worth showing.
-    const kept = conversations.filter((row) => !server.isFinal(row.status) || row.transcript.length > 0);
-    const summary = kept.map((row) => row.summary).find((value): value is string => Boolean(value));
-    const returning = Boolean(memory.user_profile || memory.analysis || summary);
+  const conversations = await server.listConversations(supabase);
+  await server.syncPending(supabase, conversations);
+  const memory = await server.mergeUnmerged(supabase, userId, conversations);
 
-    return {
-      conversations: kept,
-      variables: {
-        user_name: userName ?? NEW_VISITOR_VARIABLES.user_name,
-        user_profile: memory.user_profile ?? NEW_VISITOR_VARIABLES.user_profile,
-        ora_analysis: memory.analysis ?? NEW_VISITOR_VARIABLES.ora_analysis,
-        last_conversation_summary: summary ?? NEW_VISITOR_VARIABLES.last_conversation_summary,
-        returning_user: returning ? "yes" : "no",
-        memory_enabled: "yes",
-        greeting: returning
-          ? `Hi${userName ? ` ${userName}` : ""}, welcome back. What's changed with your skin since we last talked?`
-          : userName
-            ? `Hi ${userName}, I'm Ora. Tell me what you've noticed about your acne.`
-            : FIRST_GREETING,
-      },
-    };
-  });
+  // A conversation with no messages isn't worth showing.
+  const kept = conversations.filter(
+    (row) => !server.isFinal(row.status) || row.transcript.length > 0,
+  );
+  const summary = kept.map((row) => row.summary).find((value): value is string => Boolean(value));
+  const returning = Boolean(memory.user_profile || memory.analysis || summary);
+
+  return {
+    conversations: kept,
+    variables: {
+      user_name: userName ?? NEW_VISITOR_VARIABLES.user_name,
+      user_profile: memory.user_profile ?? NEW_VISITOR_VARIABLES.user_profile,
+      ora_analysis: memory.analysis ?? NEW_VISITOR_VARIABLES.ora_analysis,
+      last_conversation_summary: summary ?? NEW_VISITOR_VARIABLES.last_conversation_summary,
+      returning_user: returning ? "yes" : "no",
+      memory_enabled: "yes",
+      greeting: returning
+        ? `Hi${userName ? ` ${userName}` : ""}, welcome back. What's changed with your skin since we last talked?`
+        : userName
+          ? `Hi ${userName}, I'm Ora. Tell me what you've noticed about your acne.`
+          : FIRST_GREETING,
+    },
+  };
+}
