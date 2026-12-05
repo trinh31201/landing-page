@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { defineConfig } from "vite";
@@ -141,6 +141,11 @@ function authPopupPlugin(): Plugin {
     },
   };
 }
+
+// Local secrets (ELEVENLABS_API_KEY, Supabase settings) live in a gitignored `.env`.
+// Load it into process.env so server functions can read them; real env vars win.
+// Deployed builds have no `.env`: set the same variables in the host's settings.
+if (existsSync(".env")) process.loadEnvFile(".env");
 
 // `0.0.0.0:8080` is the live-preview contract — don't change host/port.
 // The dev server starts once `src/router.tsx` and `src/routes/` exist — see

@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ConversationProvider,
   useConversationControls,
@@ -6,26 +14,25 @@ import {
   useConversationMode,
   useConversationStatus,
 } from "@elevenlabs/react";
-import { ArrowUp, Mic, MicOff, Phone, Square } from "lucide-react";
-import { AuthControls } from "@/components/auth-controls";
+import { MessageSquare, Mic, MicOff, Phone } from "lucide-react";
+import { GuestStage } from "@/components/guest-talk";
+import { LoginButton } from "@/components/login-button";
+import { AGENT_ID, Composer, ORB_STYLE, OraAvatar, Orb } from "@/components/talk-parts";
+import {
+  loadMemory,
+  NEW_VISITOR_VARIABLES,
+  recordConversation,
+  saveMemoryFromOra,
+  type OraMemory,
+  type OraVariables,
+} from "@/lib/ora-memory";
+import { loadMessages, saveMessage, type ChatMessage } from "@/lib/ora-messages";
+import { useSupabaseSession } from "@/lib/supabase";
 
-const AGENT_ID = "agent_0801m8jr36r3eywrvkmy8grnsg6a";
-// Formspree form (public). Feedback arrives in the same inbox as signups.
-const FEEDBACK_ENDPOINT =
-  (import.meta.env.VITE_SIGNUP_ENDPOINT as string | undefined) || "https://formspree.io/f/mgakdpoe";
+type Mode = "chat" | "call";
 
-type Mode = "idle" | "chat" | "call";
-type ChatMessage = { id: number; from: "ora" | "user"; text: string };
-
-const ORB_STYLE = {
-  background: "radial-gradient(circle at 35% 30%, #F4FAFE 0, #CFE6F7 45%, #A8D4F0 100%)",
-};
-
-function formatTime(total: number) {
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${String(m).padStart(2, "0")} : ${String(s).padStart(2, "0")}`;
-}
+/** Messages from the same sender within this gap share one timestamp, as in most chat apps. */
+const GROUP_GAP_MS = 5 * 60 * 1000;
 
 function TopBar() {
   return (
@@ -34,462 +41,484 @@ function TopBar() {
         <img src="/ora-logo.png" alt="" width={32} height={32} className="size-8 object-contain" />
         <span className="font-display text-lg font-semibold tracking-tight text-ink">Ora</span>
       </a>
-      <AuthControls />
+      <LoginButton />
     </header>
   );
 }
 
-function SmallPrint() {
-  return (
-    <p className="mt-4 text-center text-sm leading-relaxed text-muted">
-      By using our services, you agree to Ora’s{" "}
-      <a href="/terms" className="underline underline-offset-4">
-        Terms of Use
-      </a>{" "}
-      and{" "}
-      <a href="/privacy" className="underline underline-offset-4">
-        Privacy Policy
-      </a>
-      .
-    </p>
-  );
+function dayKey(iso: string) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
-/** The rounded message box. `left` and `right` hold the mode-specific buttons. */
-function Composer({
-  onSend,
-  disabled,
-  outlined,
-  left,
-  right,
-  placeholder,
-}: {
-  onSend: (text: string) => void;
-  disabled?: boolean;
-  outlined: boolean;
-  left?: ReactNode;
-  right?: ReactNode;
-  placeholder: string;
-}) {
-  const [text, setText] = useState("");
-
-  function submit(event?: FormEvent) {
-    event?.preventDefault();
-    const value = text.trim();
-    if (!value || disabled) return;
-    onSend(value);
-    setText("");
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      submit();
-    }
-  }
-
-  const ready = text.trim().length > 0 && !disabled;
-
-  return (
-    <form
-      onSubmit={submit}
-      className={`w-full rounded-[2rem] bg-white px-5 pb-4 pt-5 shadow-[0_8px_24px_rgba(38,48,43,0.08)] sm:px-7 ${
-        outlined ? "border-2 border-ink" : "border border-[#E6E6E6]"
-      }`}
-    >
-      <label htmlFor="talk-message" className="sr-only">
-        Message to Ora
-      </label>
-      <textarea
-        id="talk-message"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={onKeyDown}
-        rows={2}
-        disabled={disabled}
-        placeholder={placeholder}
-        className="block w-full resize-none bg-transparent text-lg text-ink outline-none placeholder:text-[#8A948E]"
-      />
-      <div className="mt-2 flex items-center justify-between">
-        <div className="flex items-center gap-4">{left}</div>
-        <div className="flex items-center gap-3">
-          {right}
-          <button
-            type="submit"
-            disabled={!ready}
-            aria-label="Send message"
-            className={`flex size-12 items-center justify-center rounded-full text-white transition-colors ${
-              ready ? "bg-ink" : "bg-[#B5BBB8]"
-            }`}
-          >
-            <ArrowUp className="size-5" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-    </form>
-  );
+/** "Today", "Yesterday", "Mon, Dec 1", or "Mon, Dec 1, 2025" for other years. */
+function dayLabel(iso: string) {
+  const d = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (dayKey(iso) === dayKey(today.toISOString())) return "Today";
+  if (dayKey(iso) === dayKey(yesterday.toISOString())) return "Yesterday";
+  return d.toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    ...(d.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }),
+  });
 }
 
-function FeedbackCard({
-  mode,
-  seconds,
-  onDone,
-}: {
-  mode: "chat" | "call";
-  seconds: number;
-  onDone: () => void;
-}) {
-  const [message, setMessage] = useState("");
-  const [email, setEmail] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!message.trim() || state === "sending") return;
-    setState("sending");
-    try {
-      const response = await fetch(FEEDBACK_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          _subject: "Ora feedback",
-          type: "feedback",
-          feedback: message.trim(),
-          ...(email.trim() ? { email: email.trim() } : {}),
-          conversation: mode,
-          call_seconds: mode === "call" ? seconds : undefined,
-        }),
-      });
-      setState(response.ok ? "sent" : "error");
-    } catch {
-      setState("error");
-    }
-  }
-
-  if (state === "sent") {
-    return (
-      <section className="mt-4 rounded-[1.75rem] border border-[#E6E6E6] bg-white p-6 text-center shadow-[0_8px_24px_rgba(38,48,43,0.08)] sm:p-8">
-        <h2 className="font-display text-2xl font-bold text-ink">Thank you!</h2>
-        <p className="mt-2 text-lg text-muted">I read every message myself, and it helps me shape Ora.</p>
-        <button
-          type="button"
-          onClick={onDone}
-          className="btn-action mt-5 inline-flex h-12 items-center rounded-xl px-6 text-base font-medium"
-        >
-          Start a new conversation
-        </button>
-      </section>
-    );
-  }
-
-  return (
-    <form
-      onSubmit={submit}
-      className="mt-4 rounded-[1.75rem] border border-[#E6E6E6] bg-white p-6 shadow-[0_8px_24px_rgba(38,48,43,0.08)] sm:p-8"
-    >
-      <h2 className="font-display text-2xl font-bold text-ink">Thank you for talking with Ora.</h2>
-      <label htmlFor="feedback-message" className="mt-2 block text-lg text-muted">
-        What do you want Ora to do better?
-      </label>
-      <textarea
-        id="feedback-message"
-        value={message}
-        onChange={(event) => setMessage(event.target.value)}
-        rows={3}
-        placeholder="What felt off, what was missing, or what would help you more"
-        className="mt-4 block w-full resize-none rounded-2xl border border-[#E6E6E6] px-5 py-4 text-lg text-ink outline-none placeholder:text-[#8A948E] focus:border-ink"
-      />
-      <label htmlFor="feedback-email" className="sr-only">
-        Email (optional)
-      </label>
-      <input
-        id="feedback-email"
-        type="email"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-        autoComplete="email"
-        placeholder="Your email, if you’d like me to reply (optional)"
-        className="mt-3 block h-13 w-full rounded-2xl border border-[#E6E6E6] px-5 text-lg text-ink outline-none placeholder:text-[#8A948E] focus:border-ink"
-      />
-      {state === "error" ? (
-        <p role="alert" className="mt-3 text-sm font-medium text-ink">
-          That didn’t send. Please try again, or email trinh@oracompanion.com.
-        </p>
-      ) : null}
-      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <button
-          type="submit"
-          disabled={!message.trim() || state === "sending"}
-          className="h-12 rounded-full bg-ink px-8 text-base font-semibold text-white disabled:bg-[#B5BBB8]"
-        >
-          {state === "sending" ? "Sending…" : "Send feedback"}
-        </button>
-        <button type="button" onClick={onDone} className="text-base text-muted underline underline-offset-4">
-          Skip
-        </button>
-        <span className="text-sm text-muted sm:ml-auto">I read every message myself.</span>
-      </div>
-    </form>
-  );
+function timeLabel(iso: string) {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-function Orb({ speaking, children }: { speaking?: boolean; children?: ReactNode }) {
+/** The end of the thread as plain text, so a new session can carry on where the last one stopped. */
+function recentMessages(messages: ChatMessage[]) {
+  let text = messages
+    .slice(-30)
+    .map((m) => `${m.from === "user" ? "Person" : "Ora"}: ${m.text}`)
+    .join("\n");
+  if (text.length > 6000) text = text.slice(text.length - 6000);
+  return text || "None.";
+}
+
+function formatTime(total: number) {
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, "0")} : ${String(s).padStart(2, "0")}`;
+}
+
+function TypingDots() {
   return (
-    <div className="relative" style={{ width: "min(400px, 62vw)", height: "min(400px, 62vw)" }}>
-      <div
-        className="size-full rounded-full transition-transform duration-300 ease-out"
-        style={{
-          ...ORB_STYLE,
-          transform: speaking ? "scale(1.06)" : "scale(1)",
-          boxShadow: speaking
-            ? "0 0 0 28px #F1F8FD, 0 0 0 56px #F7FBFE"
-            : "0 0 0 28px #F1F8FD",
-        }}
-        aria-hidden="true"
-      />
-      {children}
+    <div className="flex items-start gap-4" role="status" aria-label="Ora is typing">
+      <OraAvatar />
+      <span className="mt-3 flex gap-1.5">
+        {[0, 150, 300].map((delay) => (
+          <span
+            key={delay}
+            className="size-2 animate-bounce rounded-full bg-[#A8B0AC]"
+            style={{ animationDelay: `${delay}ms` }}
+          />
+        ))}
+      </span>
     </div>
   );
 }
 
-function StartView({
-  onCall,
-  onChat,
-  error,
+function MessageList({
+  messages,
+  hasMore,
+  loadingOlder,
+  onLoadOlder,
+  typing,
 }: {
-  onCall: () => void;
-  onChat: (text: string) => void;
-  error: string | null;
+  messages: ChatMessage[];
+  hasMore: boolean;
+  loadingOlder: boolean;
+  onLoadOlder: () => void;
+  typing: boolean;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const firstId = messages[0]?.id;
+  const lastId = messages.at(-1)?.id;
+  const prev = useRef<{ firstId?: string; lastId?: string; height: number }>({ height: 0 });
+
+  // Like any chat app: start at the newest message, follow new ones while you're at the bottom,
+  // and keep your place when earlier messages load above.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const before = prev.current;
+    if (before.firstId && firstId !== before.firstId && lastId === before.lastId) {
+      el.scrollTop += el.scrollHeight - before.height;
+    } else {
+      const nearBottom = before.height - el.clientHeight - el.scrollTop < 160;
+      if (!before.lastId || nearBottom || messages.at(-1)?.from === "user")
+        el.scrollTop = el.scrollHeight;
+    }
+    prev.current = { firstId, lastId, height: el.scrollHeight };
+  }, [firstId, lastId, messages, typing]);
+
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pb-6 sm:px-8">
-      <div className="flex flex-1 items-center justify-center py-8">
-        <Orb>
-          <button
-            type="button"
-            onClick={onCall}
-            aria-label="Start a call with Ora"
-            className="absolute bottom-[-44px] left-1/2 flex size-24 -translate-x-1/2 items-center justify-center rounded-full bg-[#3F6B95] text-white shadow-[0_0_0_8px_#fff] transition-colors hover:bg-[#345b82] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest sm:size-28"
-          >
-            <Phone className="size-9 fill-current sm:size-11" aria-hidden="true" />
-          </button>
-        </Orb>
-      </div>
-      {error ? (
-        <p role="alert" className="mb-3 text-center text-sm font-medium text-ink">
-          {error}
-        </p>
+    <div
+      ref={scrollRef}
+      className="mt-2 flex min-h-0 flex-1 flex-col overflow-y-auto pb-6"
+      aria-live="polite"
+    >
+      {hasMore ? (
+        <button
+          type="button"
+          onClick={onLoadOlder}
+          disabled={loadingOlder}
+          className="mx-auto mb-6 rounded-full border border-[#E6E6E6] px-4 py-2 text-sm text-[#7A857F] hover:bg-[#F3F3F3]"
+        >
+          {loadingOlder ? "Loading…" : "Load earlier messages"}
+        </button>
       ) : null}
-      <Composer onSend={onChat} outlined placeholder="Send a message to start a chat" />
-      <SmallPrint />
-    </main>
+      {messages.map((message, index) => {
+        const before = messages[index - 1];
+        const after = messages[index + 1];
+        const newDay = !before || dayKey(before.at) !== dayKey(message.at);
+        const startsGroup =
+          newDay ||
+          before.from !== message.from ||
+          Date.parse(message.at) - Date.parse(before.at) > GROUP_GAP_MS;
+        const endsGroup =
+          !after ||
+          after.from !== message.from ||
+          dayKey(after.at) !== dayKey(message.at) ||
+          Date.parse(after.at) - Date.parse(message.at) > GROUP_GAP_MS;
+        return (
+          <Fragment key={message.id}>
+            {newDay ? (
+              <div className="my-6 flex items-center gap-3 text-sm text-[#7A857F]">
+                <span className="h-px flex-1 bg-[#E6E6E6]" />
+                {dayLabel(message.at)}
+                <span className="h-px flex-1 bg-[#E6E6E6]" />
+              </div>
+            ) : null}
+            <div className={startsGroup ? "mt-6" : "mt-2"}>
+              {message.from === "user" ? (
+                <div className="ml-auto w-fit max-w-[85%] rounded-[1.75rem] bg-[#F3F3F3] px-5 py-3 text-lg whitespace-pre-line">
+                  {message.text}
+                </div>
+              ) : (
+                <div className="flex items-start gap-4">
+                  {startsGroup ? (
+                    <OraAvatar />
+                  ) : (
+                    <span className="w-9 flex-none" aria-hidden="true" />
+                  )}
+                  <p className="max-w-[44rem] text-xl leading-relaxed whitespace-pre-line">
+                    {message.text}
+                  </p>
+                </div>
+              )}
+              {endsGroup ? (
+                <time
+                  dateTime={message.at}
+                  className={`mt-1 block text-xs text-[#9AA39E] ${message.from === "user" ? "text-right" : "pl-13"}`}
+                >
+                  {timeLabel(message.at)}
+                </time>
+              ) : null}
+            </div>
+          </Fragment>
+        );
+      })}
+      {typing ? (
+        <div className="mt-6">
+          <TypingDots />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
-function OraAvatar() {
-  return <span className="mt-1 size-9 flex-none rounded-full" style={ORB_STYLE} aria-hidden="true" />;
-}
-
-function ConversationView({
-  mode,
-  initialText,
+function Thread({
   messages,
+  ready,
+  hasMore,
+  loadingOlder,
+  onLoadOlder,
+  mode,
+  setMode,
+  variables,
   addMessage,
-  onEnded,
-  onRestart,
+  sessionKindRef,
+  error,
   setError,
 }: {
-  mode: "chat" | "call";
-  initialText: string | null;
   messages: ChatMessage[];
+  ready: boolean;
+  hasMore: boolean;
+  loadingOlder: boolean;
+  onLoadOlder: () => void;
+  mode: Mode;
+  setMode: (mode: Mode) => void;
+  variables: OraVariables;
   addMessage: (from: "ora" | "user", text: string) => void;
-  onEnded: () => void;
-  onRestart: () => void;
+  sessionKindRef: { current: Mode | null };
+  error: string | null;
   setError: (message: string | null) => void;
 }) {
   const { status } = useConversationStatus();
   const { startSession, endSession, sendUserMessage } = useConversationControls();
   const { isMuted, setMuted } = useConversationInput();
   const { isSpeaking } = useConversationMode();
-  const [seconds, setSeconds] = useState(0);
-  const [ended, setEnded] = useState(false);
-  const started = useRef(false);
-  const wasConnected = useRef(false);
-  const sentInitial = useRef(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const pendingText = useRef<string[]>([]);
   const connected = status === "connected";
+  const idle = status === "disconnected";
+  const continuing = messages.length > 0;
 
-  // Start the session once.
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    (async () => {
+  // Start a session of the given kind, carrying the thread so far.
+  const start = useCallback(
+    (kind: Mode) => {
+      setError(null);
+      sessionKindRef.current = kind;
+      // Continuing the thread (by text or voice), Ora says nothing until the person does;
+      // only a brand-new voice conversation opens with a greeting.
+      const greeting = kind === "call" && !continuing ? variables.greeting : "";
       try {
-        await startSession({ agentId: AGENT_ID });
+        startSession({
+          agentId: AGENT_ID,
+          textOnly: kind === "chat",
+          dynamicVariables: { ...variables, greeting, recent_messages: recentMessages(messages) },
+        });
       } catch {
+        sessionKindRef.current = null;
         setError(
-          mode === "call"
-            ? "We couldn’t start the call. Please allow microphone access in your browser and try again."
-            : "We couldn’t start the chat. Please try again.",
+          kind === "call"
+            ? "We couldn’t start talking. Please allow microphone access in your browser and try again."
+            : "We couldn’t reach Ora. Please try again.",
         );
-        onEnded();
+        if (kind === "call") setMode("chat");
       }
-    })();
-  }, [mode, onEnded, setError, startSession]);
+    },
+    [continuing, messages, sessionKindRef, setError, setMode, startSession, variables],
+  );
 
-  // The first typed message goes out as soon as the chat connects.
+  // Talk mode: once any chat session has closed, open a voice session. It starts on the next
+  // tick, so React's development double-mount cancels the timer instead of a live session.
   useEffect(() => {
-    if (connected && initialText && !sentInitial.current) {
-      sentInitial.current = true;
-      sendUserMessage(initialText);
-    }
-  }, [connected, initialText, sendUserMessage]);
+    if (mode !== "call" || !idle) return;
+    const timer = window.setTimeout(() => start("call"), 0);
+    return () => window.clearTimeout(timer);
+  }, [mode, idle, start]);
 
-  // Count the call time while connected.
+  // Messages typed while no session was open go out as soon as one connects.
   useEffect(() => {
     if (!connected) return;
-    wasConnected.current = true;
-    if (mode !== "call") return;
-    const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
-    return () => window.clearInterval(id);
-  }, [connected, mode]);
+    for (const text of pendingText.current) sendUserMessage(text);
+    pendingText.current = [];
+  }, [connected, sendUserMessage]);
 
-  // The conversation stays on screen after it ends.
-  useEffect(() => {
-    if (status === "disconnected" && wasConnected.current) setEnded(true);
-  }, [status]);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length]);
-
-  function handleSend(text: string) {
+  function send(text: string) {
     addMessage("user", text);
-    sendUserMessage(text);
+    if (connected) {
+      sendUserMessage(text);
+      return;
+    }
+    pendingText.current.push(text);
+    if (idle) start("chat");
   }
 
-  const label =
-    mode === "call"
-      ? ended
-        ? "Call ended"
-        : connected
-          ? `Call started · ${formatTime(seconds)}`
-          : "Connecting…"
-      : ended
-        ? "Chat ended"
-        : connected
-          ? "Chat started"
-          : "Connecting…";
+  // Count the call time while a voice session is connected.
+  const [callSeconds, setCallSeconds] = useState(0);
+  useEffect(() => {
+    if (mode !== "call" || !connected) return;
+    setCallSeconds(0);
+    const id = window.setInterval(() => setCallSeconds((n) => n + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [mode, connected]);
 
-  const stopButton =
-    mode === "call" ? (
-      <button
-        type="button"
-        onClick={() => endSession()}
-        aria-label="End call"
-        className="flex size-12 items-center justify-center rounded-full bg-[#E0504B] text-white hover:bg-[#c9433e]"
-      >
-        <Phone className="size-5 rotate-[135deg] fill-current" aria-hidden="true" />
-      </button>
-    ) : (
-      <button
-        type="button"
-        onClick={() => endSession()}
-        aria-label="End chat"
-        className="flex size-12 items-center justify-center rounded-full border border-[#E6E6E6] bg-white text-ink hover:bg-[#F3F3F3]"
-      >
-        <Square className="size-4" aria-hidden="true" />
-      </button>
-    );
+  function talk() {
+    setMode("call");
+    if (!idle) endSession(); // close the chat session; the effect above opens the voice one
+  }
 
-  const muteButton =
-    mode === "call" ? (
-      <button
-        type="button"
-        onClick={() => setMuted(!isMuted)}
-        aria-label={isMuted ? "Unmute" : "Mute"}
-        aria-pressed={isMuted}
-        className="flex size-10 items-center justify-center rounded-full text-ink hover:bg-[#F3F3F3]"
-      >
-        {isMuted ? <MicOff className="size-6" aria-hidden="true" /> : <Mic className="size-6" aria-hidden="true" />}
-      </button>
-    ) : null;
+  function switchToChat() {
+    setMode("chat");
+    endSession();
+  }
+
+  const inCall = mode === "call";
+  const callLabel = connected ? `Call started · ${formatTime(callSeconds)}` : "Connecting…";
+
+  const left = inCall ? (
+    <button
+      type="button"
+      onClick={() => setMuted(!isMuted)}
+      aria-label={isMuted ? "Unmute" : "Mute"}
+      aria-pressed={isMuted}
+      className="flex size-10 items-center justify-center rounded-full text-ink hover:bg-[#F3F3F3]"
+    >
+      {isMuted ? (
+        <MicOff className="size-6" aria-hidden="true" />
+      ) : (
+        <Mic className="size-6" aria-hidden="true" />
+      )}
+    </button>
+  ) : null;
+
+  const right = inCall ? (
+    <button
+      type="button"
+      onClick={switchToChat}
+      className="inline-flex h-12 items-center gap-2 rounded-full border border-[#E6E6E6] bg-white px-4 text-sm font-medium text-ink hover:bg-[#F3F3F3]"
+    >
+      <MessageSquare className="size-4" aria-hidden="true" />
+      Switch to chat
+    </button>
+  ) : (
+    <button
+      type="button"
+      onClick={talk}
+      aria-label="Talk to Ora with your voice"
+      className="flex size-12 items-center justify-center rounded-full bg-[#3F6B95] text-white hover:bg-[#345b82]"
+    >
+      <Phone className="size-5 fill-current" aria-hidden="true" />
+    </button>
+  );
+  // Ora is "typing" while a typed message waits for its reply.
+  const typing = !inCall && messages.at(-1)?.from === "user" && !idle;
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl min-h-0 flex-1 flex-col px-5 pb-6 sm:px-8">
-      <p className="mt-2 text-center text-lg text-[#7A857F]" role="status">
-        {label}
-      </p>
-      {mode === "call" && !ended ? (
-        <div className="mt-6 flex justify-center">
-          <div
-            className="size-24 rounded-full transition-transform duration-300 ease-out"
-            style={{
-              ...ORB_STYLE,
-              transform: isSpeaking ? "scale(1.12)" : "scale(1)",
-              boxShadow: isSpeaking ? "0 0 0 14px #F1F8FD, 0 0 0 28px #F7FBFE" : "0 0 0 10px #F1F8FD",
-            }}
-            aria-hidden="true"
-          />
-        </div>
+    <main className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-5 pb-6 sm:px-8">
+      {inCall ? (
+        <>
+          <p className="mt-2 text-center text-lg text-[#7A857F]" role="status">
+            {callLabel}
+          </p>
+          <div className="mt-6 mb-4 flex justify-center">
+            <div
+              className="size-24 rounded-full transition-transform duration-300 ease-out"
+              style={{
+                ...ORB_STYLE,
+                transform: isSpeaking ? "scale(1.12)" : "scale(1)",
+                boxShadow: isSpeaking
+                  ? "0 0 0 14px #F1F8FD, 0 0 0 28px #F7FBFE"
+                  : "0 0 0 10px #F1F8FD",
+              }}
+              aria-hidden="true"
+            />
+          </div>
+        </>
       ) : null}
-      <div className="mt-8 flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto pb-6" aria-live="polite">
-        {messages.map((message) =>
-          message.from === "user" ? (
-            <div key={message.id} className="max-w-[85%] self-end rounded-[1.75rem] bg-[#F3F3F3] px-5 py-3 text-lg">
-              {message.text}
-            </div>
-          ) : (
-            <div key={message.id} className="flex items-start gap-4">
-              <OraAvatar />
-              <p className="max-w-[44rem] text-xl leading-relaxed">{message.text}</p>
-            </div>
-          ),
-        )}
-        <div ref={bottomRef} />
-      </div>
-      {ended ? (
-        <FeedbackCard mode={mode} seconds={seconds} onDone={onRestart} />
+      {!ready ? (
+        <div className="flex-1" />
+      ) : messages.length === 0 && !inCall ? (
+        <div className="flex flex-1 items-center justify-center py-8">
+          <Orb>
+            <button
+              type="button"
+              onClick={talk}
+              aria-label="Talk to Ora with your voice"
+              className="absolute bottom-[-44px] left-1/2 flex size-24 -translate-x-1/2 items-center justify-center rounded-full bg-[#3F6B95] text-white shadow-[0_0_0_8px_#fff] transition-colors hover:bg-[#345b82] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest sm:size-28"
+            >
+              <Phone className="size-9 fill-current sm:size-11" aria-hidden="true" />
+            </button>
+          </Orb>
+        </div>
       ) : (
-        <Composer
-          onSend={handleSend}
-          disabled={!connected}
-          outlined={mode === "chat"}
-          left={muteButton}
-          right={stopButton}
-          placeholder="Send a message"
+        <MessageList
+          messages={messages}
+          hasMore={hasMore}
+          loadingOlder={loadingOlder}
+          onLoadOlder={onLoadOlder}
+          typing={typing}
         />
       )}
-      <p className="mt-4 text-center text-sm text-muted">Ora can make mistakes. Always double-check info.</p>
+
+      {error ? (
+        <p role="alert" className="mb-3 text-center text-sm font-medium text-ink">
+          {error}
+        </p>
+      ) : null}
+
+      <Composer
+        onSend={send}
+        outlined={!inCall}
+        left={left}
+        right={right}
+        placeholder={continuing ? "Type a message" : "Send a message to start a chat"}
+      />
+      <p className="mt-4 text-center text-sm text-muted">
+        Ora can make mistakes. Always double-check info.
+      </p>
     </main>
   );
 }
 
+/** The Talk page for logged-in visitors: one ongoing thread, saved message by message. */
 function Stage() {
-  const [mode, setMode] = useState<Mode>("idle");
-  const [initialText, setInitialText] = useState<string | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [runId, setRunId] = useState(0);
+  const [mode, setMode] = useState<Mode>("chat");
   const [error, setError] = useState<string | null>(null);
-  const nextId = useRef(1);
-  const lastTyped = useRef<string | null>(null);
-  const modeRef = useRef<Mode>("idle");
+  const modeRef = useRef<Mode>("chat");
   modeRef.current = mode;
+  /** Kind of the session that's open (or opening), so an ended voice session drops back to chat. */
+  const sessionKindRef = useRef<Mode | null>(null);
+  const conversationIdRef = useRef<string | null>(null);
+  const lastTyped = useRef<string | null>(null);
 
-  function addMessage(from: "ora" | "user", text: string) {
-    if (from === "user") lastTyped.current = text;
-    setMessages((current) => [...current, { id: nextId.current++, from, text }]);
+  // The thread: newest page first, older pages on request.
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [ready, setReady] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+
+  useEffect(() => {
+    loadMessages()
+      .then((page) => {
+        setMessages(page.messages);
+        setHasMore(page.hasMore);
+      })
+      .catch(() => setError("We couldn’t load your messages. Please reload the page."))
+      .finally(() => setReady(true));
+  }, []);
+
+  async function loadOlder() {
+    if (!messages[0] || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const page = await loadMessages(messages[0].at);
+      setMessages((current) => [...page.messages, ...current]);
+      setHasMore(page.hasMore);
+    } catch {
+      // Leave the button so they can try again.
+    } finally {
+      setLoadingOlder(false);
+    }
   }
 
-  // Messages from the agent, and spoken words during a call.
+  // Ora's memory of them (profile, analysis, last summary), passed to each new session.
+  const { session } = useSupabaseSession();
+  const tokenRef = useRef<string | null>(null);
+  tokenRef.current = session?.access_token ?? null;
+  const [memory, setMemory] = useState<OraMemory | null>(null);
+  const refreshTimers = useRef<number[]>([]);
+
+  const refreshMemory = useCallback(async () => {
+    const token = tokenRef.current;
+    if (!token) return;
+    try {
+      setMemory(await loadMemory({ data: { token } }));
+    } catch {
+      // Keep what we have; Ora works without memory.
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshMemory();
+    const timers = refreshTimers.current;
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [refreshMemory]);
+
+  // Every message is shown and saved the moment it's sent or received.
+  const addMessage = useCallback((from: "ora" | "user", text: string) => {
+    if (from === "user") lastTyped.current = text;
+    const message: ChatMessage = {
+      id: crypto.randomUUID(),
+      from,
+      text,
+      at: new Date().toISOString(),
+    };
+    setMessages((current) => [...current, message]);
+    saveMessage(
+      message,
+      conversationIdRef.current,
+      sessionKindRef.current ?? modeRef.current,
+    ).catch(() => setError("A message didn’t save. Check your connection."));
+  }, []);
+
+  // Messages from Ora, and spoken words while talking.
   function handleIncoming(payload: unknown) {
     const data = payload as { source?: string; role?: string; message?: string } | null;
     const text = typeof data?.message === "string" ? data.message.trim() : "";
     if (!text) return;
     const role = data?.source ?? data?.role;
     if (role === "user") {
-      // Typed messages are added when they are sent, so skip an echo of the same text.
-      if (modeRef.current !== "call" || lastTyped.current === text) {
+      // Typed messages are added when they're sent, so skip an echo of the same text.
+      if (sessionKindRef.current !== "call" || lastTyped.current === text) {
         lastTyped.current = null;
         return;
       }
@@ -499,51 +528,92 @@ function Stage() {
     addMessage("ora", text);
   }
 
-  function begin(next: "chat" | "call", text: string | null) {
-    setError(null);
-    setMessages(text ? [{ id: nextId.current++, from: "user", text }] : []);
-    lastTyped.current = text;
-    setInitialText(text);
-    setMode(next);
-    setRunId((id) => id + 1);
+  function handleConnect({ conversationId }: { conversationId: string }) {
+    conversationIdRef.current = conversationId;
+    const token = tokenRef.current;
+    if (!token) return;
+    const kind = sessionKindRef.current ?? modeRef.current;
+    recordConversation({ data: { token, conversationId, mode: kind } }).catch(() => {});
   }
 
-  function restart() {
-    setMessages([]);
-    setInitialText(null);
-    setMode("idle");
-    setRunId((id) => id + 1);
+  function handleDisconnect() {
+    // Ora hung up or the voice session dropped: carry on in chat.
+    if (sessionKindRef.current === "call" && modeRef.current === "call") setMode("chat");
+    sessionKindRef.current = null;
+    // ElevenLabs writes its notes a little after a session ends; then memory can update.
+    refreshTimers.current.forEach((id) => window.clearTimeout(id));
+    refreshTimers.current = [8000, 25000, 60000].map((delay) =>
+      window.setTimeout(() => void refreshMemory(), delay),
+    );
   }
+
+  // Ora's update_memory client tool: it sends the full merged profile and analysis.
+  async function handleUpdateMemory(params: { user_profile?: unknown; analysis?: unknown }) {
+    const token = tokenRef.current;
+    const conversationId = conversationIdRef.current;
+    const { user_profile, analysis } = params ?? {};
+    if (!token || !conversationId) return "Not saved: the person isn't logged in.";
+    if (typeof user_profile !== "string" || typeof analysis !== "string")
+      return "Not saved: missing fields.";
+    try {
+      await saveMemoryFromOra({
+        data: {
+          token,
+          conversationId,
+          mode: sessionKindRef.current ?? "chat",
+          user_profile,
+          analysis,
+        },
+      });
+      return "Saved.";
+    } catch {
+      return "Not saved.";
+    }
+  }
+
+  const variables = useMemo(() => memory?.variables ?? NEW_VISITOR_VARIABLES, [memory]);
 
   return (
     <ConversationProvider
-      key={runId}
-      textOnly={mode === "chat"}
       onMessage={handleIncoming}
+      onConnect={handleConnect}
+      onDisconnect={handleDisconnect}
+      clientTools={{ update_memory: handleUpdateMemory }}
       onError={() => setError("Something went wrong. Please try again.")}
     >
-      {mode === "idle" ? (
-        <StartView onCall={() => begin("call", null)} onChat={(text) => begin("chat", text)} error={error} />
-      ) : (
-        <ConversationView
-          mode={mode}
-          initialText={initialText}
-          messages={messages}
-          addMessage={addMessage}
-          onEnded={restart}
-          onRestart={restart}
-          setError={setError}
-        />
-      )}
+      <Thread
+        messages={messages}
+        ready={ready}
+        hasMore={hasMore}
+        loadingOlder={loadingOlder}
+        onLoadOlder={loadOlder}
+        mode={mode}
+        setMode={setMode}
+        variables={variables}
+        addMessage={addMessage}
+        sessionKindRef={sessionKindRef}
+        error={error}
+        setError={setError}
+      />
     </ConversationProvider>
   );
 }
 
 export default function CallScreen() {
+  // Logged-in visitors get the ongoing thread with memory; everyone else the original page.
+  // Logging in or out starts fresh: the open session ends and nothing from before stays on screen.
+  const { ready, session } = useSupabaseSession();
+  const account = session?.user.id ?? "guest";
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-white text-ink">
       <TopBar />
-      <Stage />
+      {!ready ? (
+        <div className="flex-1" />
+      ) : session ? (
+        <Stage key={account} />
+      ) : (
+        <GuestStage key={account} />
+      )}
     </div>
   );
 }

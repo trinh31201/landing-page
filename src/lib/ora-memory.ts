@@ -1,0 +1,104 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import type { ConversationRow } from "./ora-memory.server";
+
+export type { ConversationRow, TranscriptLine } from "./ora-memory.server";
+
+/** Dynamic variables Ora's prompt and first message read. Every key is always sent. */
+export type OraVariables = {
+  user_name: string;
+  user_profile: string;
+  ora_analysis: string;
+  last_conversation_summary: string;
+  returning_user: "yes" | "no";
+  memory_enabled: "yes" | "no";
+  greeting: string;
+};
+
+const FIRST_GREETING = "Hi, I'm Ora. Tell me what you've noticed about your acne.";
+
+export const NEW_VISITOR_VARIABLES: OraVariables = {
+  user_name: "unknown",
+  user_profile: "None yet.",
+  ora_analysis: "None yet.",
+  last_conversation_summary: "None yet.",
+  returning_user: "no",
+  memory_enabled: "no",
+  greeting: FIRST_GREETING,
+};
+
+export type OraMemory = { conversations: ConversationRow[]; variables: OraVariables };
+
+const tokenInput = z.object({ token: z.string().min(1) });
+const conversationInput = tokenInput.extend({
+  conversationId: z.string().min(1).max(200),
+  mode: z.enum(["chat", "call"]),
+});
+
+/** Link a conversation that just started to the signed-in user. */
+export const recordConversation = createServerFn({ method: "POST" })
+  .inputValidator(conversationInput)
+  .handler(async ({ data }) => {
+    const { userClient, ensureConversation } = await import("./ora-memory.server");
+    const { supabase, userId } = await userClient(data.token);
+    await ensureConversation(supabase, userId, data.conversationId, data.mode);
+    return { ok: true };
+  });
+
+/** Ora's update_memory tool: save the merged profile and analysis Ora wrote during the conversation. */
+export const saveMemoryFromOra = createServerFn({ method: "POST" })
+  .inputValidator(
+    conversationInput.extend({
+      user_profile: z.string().trim().min(1).max(12000),
+      analysis: z.string().trim().min(1).max(12000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { userClient, ensureConversation, saveMemory } = await import("./ora-memory.server");
+    const { supabase, userId } = await userClient(data.token);
+    await ensureConversation(supabase, userId, data.conversationId, data.mode);
+    await saveMemory(supabase, userId, { user_profile: data.user_profile, analysis: data.analysis }, "ora_tool");
+    // Ora already folded this conversation in, so the server's merge skips it.
+    await supabase
+      .from("ora_conversations")
+      .update({ memory_merged: true })
+      .eq("conversation_id", data.conversationId);
+    return { ok: true };
+  });
+
+/**
+ * The user's saved conversations and Ora's memory of them. Conversations that finished since the
+ * last visit are filled in from ElevenLabs, and any Ora didn't save itself are merged into memory here.
+ */
+export const loadMemory = createServerFn({ method: "POST" })
+  .inputValidator(tokenInput)
+  .handler(async ({ data }): Promise<OraMemory> => {
+    const server = await import("./ora-memory.server");
+    const { supabase, userId, userName } = await server.userClient(data.token);
+
+    const conversations = await server.listConversations(supabase);
+    await server.syncPending(supabase, conversations);
+    const memory = await server.mergeUnmerged(supabase, userId, conversations);
+
+    // A conversation with no messages isn't worth showing.
+    const kept = conversations.filter((row) => !server.isFinal(row.status) || row.transcript.length > 0);
+    const summary = kept.map((row) => row.summary).find((value): value is string => Boolean(value));
+    const returning = Boolean(memory.user_profile || memory.analysis || summary);
+
+    return {
+      conversations: kept,
+      variables: {
+        user_name: userName ?? NEW_VISITOR_VARIABLES.user_name,
+        user_profile: memory.user_profile ?? NEW_VISITOR_VARIABLES.user_profile,
+        ora_analysis: memory.analysis ?? NEW_VISITOR_VARIABLES.ora_analysis,
+        last_conversation_summary: summary ?? NEW_VISITOR_VARIABLES.last_conversation_summary,
+        returning_user: returning ? "yes" : "no",
+        memory_enabled: "yes",
+        greeting: returning
+          ? `Hi${userName ? ` ${userName}` : ""}, welcome back. What's changed with your skin since we last talked?`
+          : userName
+            ? `Hi ${userName}, I'm Ora. Tell me what you've noticed about your acne.`
+            : FIRST_GREETING,
+      },
+    };
+  });

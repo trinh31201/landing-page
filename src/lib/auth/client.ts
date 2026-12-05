@@ -143,19 +143,6 @@ export async function signIn(
     return;
   }
 
-  // Native Better Auth social providers (e.g. direct Google) use `.social`;
-  // Grok broker upstreams use generic OAuth (`.oauth2`).
-  if (providerId === "google") {
-    const { data, error } = await authClient.signIn.social({
-      provider: "google",
-      callbackURL,
-      errorCallbackURL,
-    });
-    if (error) throw new Error(error.message ?? "Sign-in failed");
-    if (data?.url) window.location.href = data.url;
-    return;
-  }
-
   const { data, error } = await authClient.signIn.oauth2({
     providerId,
     callbackURL,

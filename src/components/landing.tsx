@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
+import { LoginButton } from "@/components/login-button";
 import { Menu, Moon, Phone, Sun, X } from "lucide-react";
-import { AuthControls } from "@/components/auth-controls";
 
 const CONTACT_EMAIL = "trinh@oracompanion.com";
 // Formspree form URL (public). Can be overridden with VITE_SIGNUP_ENDPOINT.
@@ -294,13 +294,13 @@ export function Landing() {
           </nav>
           <div className="nav-actions flex items-center gap-1 sm:gap-2">
             <ThemeToggle />
-            <AuthControls className="hidden sm:flex" />
             <a
               href="#early"
               className="btn-action hidden h-11 items-center rounded-xl px-4 text-sm font-medium sm:inline-flex"
             >
               Get early access
             </a>
+            <LoginButton />
             <button
               type="button"
               className="inline-flex size-11 items-center justify-center rounded-xl text-ink md:hidden"
@@ -332,9 +332,6 @@ export function Landing() {
             >
               Get early access
             </a>
-            <div className="mt-3 sm:hidden">
-              <AuthControls />
-            </div>
           </nav>
         ) : null}
       </header>
