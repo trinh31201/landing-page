@@ -137,7 +137,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
       {step === "start" ? (
         <>
           <h2 className="mt-4 text-center font-display text-2xl font-semibold">
-            Log in to Ora
+            Log in for a more personalized experience
           </h2>
           <p className="mt-2 text-center text-sm text-muted">
             Ora will remember your conversations.
