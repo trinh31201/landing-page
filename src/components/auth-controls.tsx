@@ -33,17 +33,18 @@ function LogInButton() {
         onClick={() => {
           setPending(true);
           setError(null);
-          void signIn("grok-google", {
+          void signIn("google", {
             callbackURL:
               typeof window !== "undefined"
                 ? window.location.pathname + window.location.search
                 : "/",
-          }).catch((err: unknown) => {
-            const message =
-              err instanceof Error ? err.message : "Sign-in failed. Please try again.";
-            setError(message);
-            setPending(false);
-          });
+          })
+            .catch((err: unknown) => {
+              const message =
+                err instanceof Error ? err.message : "Sign-in failed. Please try again.";
+              setError(message);
+              setPending(false);
+            });
         }}
         className="inline-flex h-11 items-center rounded-xl border border-line bg-card px-4 text-sm font-medium text-ink hover:bg-peach-soft disabled:cursor-wait disabled:opacity-70"
       >
