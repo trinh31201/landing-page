@@ -38,3 +38,19 @@ function TopBar() {
     </header>
   );
 }
+
+function SmallPrint() {
+  return (
+    <p className="mt-4 text-center text-sm leading-relaxed text-muted">
+      By using our services, you agree to Ora’s{" "}
+      <a href="/terms" className="underline underline-offset-4">
+        Terms of Use
+      </a>{" "}
+      and{" "}
+      <a href="/privacy" className="underline underline-offset-4">
+        Privacy Policy
+      </a>
+      .
+    </p>
+  );
+}
