@@ -249,12 +249,9 @@ function Thread({
     (kind: Mode) => {
       setError(null);
       sessionKindRef.current = kind;
-      const greeting =
-        kind === "chat"
-          ? ""
-          : continuing
-            ? "I'm here. Go ahead whenever you're ready."
-            : variables.greeting;
+      // Continuing the thread (by text or voice), Ora says nothing until the person does;
+      // only a brand-new voice conversation opens with a greeting.
+      const greeting = kind === "call" && !continuing ? variables.greeting : "";
       try {
         startSession({
           agentId: AGENT_ID,
