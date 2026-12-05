@@ -140,7 +140,8 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
             Log in for a more personalized experience
           </h2>
           <p className="mt-2 text-center text-sm text-muted">
-            Includes long-term memory and your conversation history on any device.
+            Includes long-term memory, saved conversations on any device, and early access to new
+            features.
           </p>
           <button type="button" onClick={google} className={`${secondaryClass} mt-6`}>
             <GoogleIcon />
