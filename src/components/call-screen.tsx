@@ -31,6 +31,9 @@ import { useSupabaseSession } from "@/lib/supabase";
 
 type Mode = "chat" | "call";
 
+/** Session limit for logged-in users. Needs the "max duration" override allowed on the agent. */
+const LOGGED_IN_MAX_SECONDS = 30 * 60;
+
 /** Messages from the same sender within this gap share one timestamp, as in most chat apps. */
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
@@ -266,6 +269,10 @@ function Thread({
           // Shows as the user in ElevenLabs' conversation history; matches the Supabase account.
           userId,
           textOnly: kind === "chat",
+          // Logged-in sessions get 30 minutes; the agent's own limit (5 minutes) applies to everyone else.
+          overrides: {
+            conversation: { textOnly: kind === "chat", maxDurationSeconds: LOGGED_IN_MAX_SECONDS },
+          },
           dynamicVariables: { ...variables, greeting, recent_messages: recentMessages(messages) },
         });
       } catch {
