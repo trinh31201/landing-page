@@ -420,7 +420,7 @@ function Thread({
         outlined={!inCall}
         left={left}
         right={right}
-        placeholder={continuing ? "Message Ora" : "Send a message to start a chat"}
+        placeholder={continuing ? "Type a message" : "Send a message to start a chat"}
       />
       <p className="mt-4 text-center text-sm text-muted">
         Ora can make mistakes. Always double-check info.
