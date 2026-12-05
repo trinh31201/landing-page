@@ -126,7 +126,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal label="Log in or sign up" onClose={onClose}>
+    <Modal label="Log in to Ora" onClose={onClose}>
       <img
         src="/ora-logo.png"
         alt=""
@@ -137,7 +137,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
       {step === "start" ? (
         <>
           <h2 className="mt-4 text-center font-display text-2xl font-semibold">
-            Log in or sign up
+            Log in to Ora
           </h2>
           <p className="mt-2 text-center text-sm text-muted">
             Ora will remember your conversations.
