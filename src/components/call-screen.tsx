@@ -398,7 +398,16 @@ function Thread({
     </button>
   ) : null;
 
-  const right = inCall ? (
+  const right = inCall && !loggedIn ? (
+    <button
+      type="button"
+      onClick={switchToChat}
+      aria-label="End call"
+      className="flex size-12 items-center justify-center rounded-full bg-[#E0504B] text-white hover:bg-[#c9433e]"
+    >
+      <Phone className="size-5 rotate-[135deg] fill-current" aria-hidden="true" />
+    </button>
+  ) : inCall ? (
     <button
       type="button"
       onClick={switchToChat}
