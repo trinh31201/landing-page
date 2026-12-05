@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import {
   ConversationProvider,
   useConversationControls,
@@ -6,7 +6,18 @@ import {
   useConversationMode,
   useConversationStatus,
 } from "@elevenlabs/react";
-import { ArrowUp, Mic, MicOff, Phone, Square } from "lucide-react";
+import { ArrowUp, ChevronDown, History, Mic, MicOff, Phone, Square, X } from "lucide-react";
+import { LoginButton } from "@/components/login-button";
+import { useSupabaseSession } from "@/lib/supabase";
+import {
+  loadMemory,
+  NEW_VISITOR_VARIABLES,
+  recordConversation,
+  saveMemoryFromOra,
+  type ConversationRow,
+  type OraMemory,
+  type OraVariables,
+} from "@/lib/ora-memory";
 
 const AGENT_ID = "agent_0801m8jr36r3eywrvkmy8grnsg6a";
 // Formspree form (public). Feedback arrives in the same inbox as signups.
@@ -28,11 +39,12 @@ function formatTime(total: number) {
 
 function TopBar() {
   return (
-    <header className="relative flex h-16 items-center px-5 sm:px-8">
+    <header className="relative flex h-16 items-center justify-between px-5 sm:px-8">
       <a href="/" className="inline-flex items-center gap-2 rounded-xl" aria-label="Ora, home">
         <img src="/ora-logo.png" alt="" width={32} height={32} className="size-8 object-contain" />
         <span className="font-display text-lg font-semibold tracking-tight text-ink">Ora</span>
       </a>
+      <LoginButton />
     </header>
   );
 }
@@ -250,17 +262,121 @@ function Orb({ speaking, children }: { speaking?: boolean; children?: ReactNode 
   );
 }
 
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+function PastConversation({ row }: { row: ConversationRow }) {
+  const [open, setOpen] = useState(false);
+  const ready = row.status === "done" || row.status === "failed";
+  return (
+    <li className="rounded-2xl border border-[#E6E6E6] p-4">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-start justify-between gap-3 text-left"
+      >
+        <span>
+          <span className="block font-medium">{row.title || (row.mode === "call" ? "Call with Ora" : "Chat with Ora")}</span>
+          <span className="block text-sm text-[#7A857F]">
+            {formatDate(row.started_at)} · {row.mode === "call" ? "Call" : "Chat"}
+            {ready ? "" : " · Ora is still reviewing this one"}
+          </span>
+        </span>
+        <ChevronDown
+          className={`mt-1 size-5 flex-none text-[#7A857F] transition-transform ${open ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
+      </button>
+      {row.summary ? <p className="mt-2 text-sm leading-relaxed text-ink">{row.summary}</p> : null}
+      {open ? (
+        <div className="mt-3 flex flex-col gap-3 border-t border-[#E6E6E6] pt-3">
+          {row.transcript.length === 0 ? (
+            <p className="text-sm text-[#7A857F]">The transcript will appear here in a minute.</p>
+          ) : (
+            row.transcript.map((line, index) => (
+              <p key={index} className={`text-sm leading-relaxed ${line.from === "user" ? "self-end rounded-2xl bg-[#F3F3F3] px-3 py-2" : ""}`}>
+                {line.from === "ora" ? <span className="font-medium">Ora: </span> : null}
+                {line.text}
+              </p>
+            ))
+          )}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function HistoryPanel({ conversations, onClose }: { conversations: ConversationRow[]; onClose: () => void }) {
+  useEffect(() => {
+    function onKey(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/20" onClick={onClose}>
+      <section
+        role="dialog"
+        aria-label="Your conversations with Ora"
+        className="flex h-full w-full max-w-md flex-col bg-white text-ink shadow-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-b border-[#E6E6E6] px-5 py-4">
+          <h2 className="font-display text-xl font-semibold">Your conversations</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="flex size-10 items-center justify-center rounded-full hover:bg-[#F3F3F3]"
+          >
+            <X className="size-5" aria-hidden="true" />
+          </button>
+        </div>
+        <ul className="flex flex-1 flex-col gap-3 overflow-y-auto p-5">
+          {conversations.map((row) => (
+            <PastConversation key={row.conversation_id} row={row} />
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
 function StartView({
   onCall,
   onChat,
   error,
+  memory,
 }: {
   onCall: () => void;
   onChat: (text: string) => void;
   error: string | null;
+  memory: OraMemory | null;
 }) {
+  const [showHistory, setShowHistory] = useState(false);
+  const count = memory?.conversations.length ?? 0;
+  const name = memory && memory.variables.user_name !== NEW_VISITOR_VARIABLES.user_name ? memory.variables.user_name : null;
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-5 pb-6 sm:px-8">
+      {count > 0 ? (
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
+          <p className="text-lg text-[#7A857F]">Welcome back{name ? `, ${name}` : ""}. Ora remembers your last talk.</p>
+          <button
+            type="button"
+            onClick={() => setShowHistory(true)}
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E6E6E6] px-4 text-sm font-medium text-ink hover:bg-[#F3F3F3]"
+          >
+            <History className="size-4" aria-hidden="true" />
+            Past conversations ({count})
+          </button>
+        </div>
+      ) : null}
+      {showHistory && memory ? (
+        <HistoryPanel conversations={memory.conversations} onClose={() => setShowHistory(false)} />
+      ) : null}
       <div className="flex flex-1 items-center justify-center py-8">
         <Orb>
           <button
@@ -290,6 +406,7 @@ function OraAvatar() {
 
 function ConversationView({
   mode,
+  variables,
   initialText,
   messages,
   addMessage,
@@ -298,6 +415,7 @@ function ConversationView({
   setError,
 }: {
   mode: "chat" | "call";
+  variables: OraVariables;
   initialText: string | null;
   messages: ChatMessage[];
   addMessage: (from: "ora" | "user", text: string) => void;
@@ -323,7 +441,7 @@ function ConversationView({
     started.current = true;
     (async () => {
       try {
-        await startSession({ agentId: AGENT_ID });
+        await startSession({ agentId: AGENT_ID, dynamicVariables: variables });
       } catch {
         setError(
           mode === "call"
@@ -333,6 +451,8 @@ function ConversationView({
         onEnded();
       }
     })();
+    // Start once with the memory we had when the conversation began.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, onEnded, setError, startSession]);
 
   // The first typed message goes out as soon as the chat connects.
@@ -474,6 +594,67 @@ function Stage() {
   const modeRef = useRef<Mode>("idle");
   modeRef.current = mode;
 
+  // Signed-in visitors: Ora's memory of them, and their saved conversations.
+  const { session } = useSupabaseSession();
+  const userId = session?.user.id ?? null;
+  const tokenRef = useRef<string | null>(null);
+  tokenRef.current = session?.access_token ?? null;
+  const [memory, setMemory] = useState<OraMemory | null>(null);
+  const refreshTimers = useRef<number[]>([]);
+
+  const refreshMemory = useCallback(async () => {
+    const token = tokenRef.current;
+    if (!token) {
+      setMemory(null);
+      return;
+    }
+    try {
+      setMemory(await loadMemory({ data: { token } }));
+    } catch {
+      // Keep what we have; the conversation works without memory.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (userId) void refreshMemory();
+    else setMemory(null);
+  }, [userId, refreshMemory]);
+
+  useEffect(() => () => refreshTimers.current.forEach((id) => window.clearTimeout(id)), []);
+
+  const conversationIdRef = useRef<string | null>(null);
+
+  function handleConnect({ conversationId }: { conversationId: string }) {
+    conversationIdRef.current = conversationId;
+    const token = tokenRef.current;
+    const current = modeRef.current;
+    if (!token || current === "idle") return;
+    recordConversation({ data: { token, conversationId, mode: current } }).catch(() => {});
+  }
+
+  // Ora's update_memory client tool: it sends the full merged profile and analysis.
+  async function handleUpdateMemory(params: { user_profile?: unknown; analysis?: unknown }) {
+    const token = tokenRef.current;
+    const conversationId = conversationIdRef.current;
+    const current = modeRef.current;
+    const { user_profile, analysis } = params ?? {};
+    if (!token || !conversationId || current === "idle") return "Not saved: the person isn't logged in.";
+    if (typeof user_profile !== "string" || typeof analysis !== "string") return "Not saved: missing fields.";
+    try {
+      await saveMemoryFromOra({ data: { token, conversationId, mode: current, user_profile, analysis } });
+      return "Saved.";
+    } catch {
+      return "Not saved.";
+    }
+  }
+
+  // ElevenLabs writes the summary and analysis a little after the conversation ends.
+  function handleDisconnect() {
+    if (!tokenRef.current) return;
+    refreshTimers.current.forEach((id) => window.clearTimeout(id));
+    refreshTimers.current = [8000, 25000, 60000].map((delay) => window.setTimeout(() => void refreshMemory(), delay));
+  }
+
   function addMessage(from: "ora" | "user", text: string) {
     if (from === "user") lastTyped.current = text;
     setMessages((current) => [...current, { id: nextId.current++, from, text }]);
@@ -518,13 +699,22 @@ function Stage() {
       key={runId}
       textOnly={mode === "chat"}
       onMessage={handleIncoming}
+      onConnect={handleConnect}
+      clientTools={{ update_memory: handleUpdateMemory }}
+      onDisconnect={handleDisconnect}
       onError={() => setError("Something went wrong. Please try again.")}
     >
       {mode === "idle" ? (
-        <StartView onCall={() => begin("call", null)} onChat={(text) => begin("chat", text)} error={error} />
+        <StartView
+          onCall={() => begin("call", null)}
+          onChat={(text) => begin("chat", text)}
+          error={error}
+          memory={memory}
+        />
       ) : (
         <ConversationView
           mode={mode}
+          variables={memory?.variables ?? NEW_VISITOR_VARIABLES}
           initialText={initialText}
           messages={messages}
           addMessage={addMessage}

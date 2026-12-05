@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
+import { LoginButton } from "@/components/login-button";
 import { Menu, Moon, Phone, Sun, X } from "lucide-react";
 
 const CONTACT_EMAIL = "trinh@oracompanion.com";
@@ -299,6 +300,7 @@ export function Landing() {
             >
               Get early access
             </a>
+            <LoginButton />
             <button
               type="button"
               className="inline-flex size-11 items-center justify-center rounded-xl text-ink md:hidden"
