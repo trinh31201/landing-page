@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ConversationProvider,
   useConversationControls,
@@ -6,7 +6,9 @@ import {
   useConversationMode,
   useConversationStatus,
 } from "@elevenlabs/react";
-import { ArrowUp, MessageSquare, Mic, MicOff, Phone } from "lucide-react";
+import { MessageSquare, Mic, MicOff, Phone } from "lucide-react";
+import { GuestStage } from "@/components/guest-talk";
+import { AGENT_ID, Composer, ORB_STYLE, OraAvatar, Orb } from "@/components/talk-parts";
 import { LoginButton } from "@/components/login-button";
 import { useSupabaseSession } from "@/lib/supabase";
 import {
@@ -19,21 +21,11 @@ import {
   type OraVariables,
 } from "@/lib/ora-memory";
 
-// A dev copy of the agent can be used locally via VITE_ORA_AGENT_ID.
-const AGENT_ID = (import.meta.env.VITE_ORA_AGENT_ID as string | undefined) || "agent_0801m8jr36r3eywrvkmy8grnsg6a";
-// Formspree form (public). Feedback arrives in the same inbox as signups.
-const FEEDBACK_ENDPOINT =
-  (import.meta.env.VITE_SIGNUP_ENDPOINT as string | undefined) || "https://formspree.io/f/mgakdpoe";
-
 type Mode = "chat" | "call";
 type ChatMessage = { id: number; from: "ora" | "user"; text: string };
 type ThreadItem =
   | { kind: "divider"; key: string; label: string }
   | { kind: "message"; key: string; from: "ora" | "user"; text: string };
-
-const ORB_STYLE = {
-  background: "radial-gradient(circle at 35% 30%, #F4FAFE 0, #CFE6F7 45%, #A8D4F0 100%)",
-};
 
 function TopBar() {
   return (
@@ -47,213 +39,21 @@ function TopBar() {
   );
 }
 
-/** The rounded message box. `left` and `right` hold the mode-specific buttons. */
-function Composer({
-  onSend,
-  disabled,
-  outlined,
-  left,
-  right,
-  placeholder,
-}: {
-  onSend: (text: string) => void;
-  disabled?: boolean;
-  outlined: boolean;
-  left?: ReactNode;
-  right?: ReactNode;
-  placeholder: string;
-}) {
-  const [text, setText] = useState("");
-
-  function submit(event?: FormEvent) {
-    event?.preventDefault();
-    const value = text.trim();
-    if (!value || disabled) return;
-    onSend(value);
-    setText("");
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      submit();
-    }
-  }
-
-  const ready = text.trim().length > 0 && !disabled;
-
-  return (
-    <form
-      onSubmit={submit}
-      className={`w-full rounded-[2rem] bg-white px-5 pb-4 pt-5 shadow-[0_8px_24px_rgba(38,48,43,0.08)] sm:px-7 ${
-        outlined ? "border-2 border-ink" : "border border-[#E6E6E6]"
-      }`}
-    >
-      <label htmlFor="talk-message" className="sr-only">
-        Message to Ora
-      </label>
-      <textarea
-        id="talk-message"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={onKeyDown}
-        rows={2}
-        disabled={disabled}
-        placeholder={placeholder}
-        className="block w-full resize-none bg-transparent text-lg text-ink outline-none placeholder:text-[#8A948E]"
-      />
-      <div className="mt-2 flex items-center justify-between">
-        <div className="flex items-center gap-4">{left}</div>
-        <div className="flex items-center gap-3">
-          {right}
-          <button
-            type="submit"
-            disabled={!ready}
-            aria-label="Send message"
-            className={`flex size-12 items-center justify-center rounded-full text-white transition-colors ${
-              ready ? "bg-ink" : "bg-[#B5BBB8]"
-            }`}
-          >
-            <ArrowUp className="size-5" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-    </form>
-  );
-}
-
-function FeedbackCard({
-  mode,
-  seconds,
-  onDone,
-}: {
-  mode: "chat" | "call";
-  seconds: number;
-  onDone: () => void;
-}) {
-  const [message, setMessage] = useState("");
-  const [email, setEmail] = useState("");
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!message.trim() || state === "sending") return;
-    setState("sending");
-    try {
-      const response = await fetch(FEEDBACK_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          _subject: "Ora feedback",
-          type: "feedback",
-          feedback: message.trim(),
-          ...(email.trim() ? { email: email.trim() } : {}),
-          conversation: mode,
-          call_seconds: mode === "call" ? seconds : undefined,
-        }),
-      });
-      setState(response.ok ? "sent" : "error");
-    } catch {
-      setState("error");
-    }
-  }
-
-  if (state === "sent") {
-    return (
-      <section className="mt-4 rounded-[1.75rem] border border-[#E6E6E6] bg-white p-6 text-center shadow-[0_8px_24px_rgba(38,48,43,0.08)] sm:p-8">
-        <h2 className="font-display text-2xl font-bold text-ink">Thank you!</h2>
-        <p className="mt-2 text-lg text-muted">I read every message myself, and it helps me shape Ora.</p>
-        <button
-          type="button"
-          onClick={onDone}
-          className="btn-action mt-5 inline-flex h-12 items-center rounded-xl px-6 text-base font-medium"
-        >
-          Back to the conversation
-        </button>
-      </section>
-    );
-  }
-
-  return (
-    <form
-      onSubmit={submit}
-      className="mt-4 rounded-[1.75rem] border border-[#E6E6E6] bg-white p-6 shadow-[0_8px_24px_rgba(38,48,43,0.08)] sm:p-8"
-    >
-      <h2 className="font-display text-2xl font-bold text-ink">Help shape Ora</h2>
-      <label htmlFor="feedback-message" className="mt-2 block text-lg text-muted">
-        What do you want Ora to do better?
-      </label>
-      <textarea
-        id="feedback-message"
-        value={message}
-        onChange={(event) => setMessage(event.target.value)}
-        rows={3}
-        placeholder="What felt off, what was missing, or what would help you more"
-        className="mt-4 block w-full resize-none rounded-2xl border border-[#E6E6E6] px-5 py-4 text-lg text-ink outline-none placeholder:text-[#8A948E] focus:border-ink"
-      />
-      <label htmlFor="feedback-email" className="sr-only">
-        Email (optional)
-      </label>
-      <input
-        id="feedback-email"
-        type="email"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-        autoComplete="email"
-        placeholder="Your email, if you’d like me to reply (optional)"
-        className="mt-3 block h-13 w-full rounded-2xl border border-[#E6E6E6] px-5 text-lg text-ink outline-none placeholder:text-[#8A948E] focus:border-ink"
-      />
-      {state === "error" ? (
-        <p role="alert" className="mt-3 text-sm font-medium text-ink">
-          That didn’t send. Please try again, or email trinh@oracompanion.com.
-        </p>
-      ) : null}
-      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <button
-          type="submit"
-          disabled={!message.trim() || state === "sending"}
-          className="h-12 rounded-full bg-ink px-8 text-base font-semibold text-white disabled:bg-[#B5BBB8]"
-        >
-          {state === "sending" ? "Sending…" : "Send feedback"}
-        </button>
-        <button type="button" onClick={onDone} className="text-base text-muted underline underline-offset-4">
-          Close
-        </button>
-        <span className="text-sm text-muted sm:ml-auto">I read every message myself.</span>
-      </div>
-    </form>
-  );
-}
-
-function Orb({ speaking, children }: { speaking?: boolean; children?: ReactNode }) {
-  return (
-    <div className="relative" style={{ width: "min(400px, 62vw)", height: "min(400px, 62vw)" }}>
-      <div
-        className="size-full rounded-full transition-transform duration-300 ease-out"
-        style={{
-          ...ORB_STYLE,
-          transform: speaking ? "scale(1.06)" : "scale(1)",
-          boxShadow: speaking
-            ? "0 0 0 28px #F1F8FD, 0 0 0 56px #F7FBFE"
-            : "0 0 0 28px #F1F8FD",
-        }}
-        aria-hidden="true"
-      />
-      {children}
-    </div>
-  );
-}
-
-function OraAvatar() {
-  return <span className="mt-1 size-9 flex-none rounded-full" style={ORB_STYLE} aria-hidden="true" />;
-}
-
 function formatDay(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  return new Date(iso).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 /** Past conversations (oldest first) followed by this visit's messages, as one thread. */
-function buildThread(history: ConversationRow[], hidden: Set<string>, live: ChatMessage[]): ThreadItem[] {
+function buildThread(
+  history: ConversationRow[],
+  hidden: Set<string>,
+  live: ChatMessage[],
+): ThreadItem[] {
   const items: ThreadItem[] = [];
   const past = history
     .filter((row) => !hidden.has(row.conversation_id) && row.transcript.length > 0)
@@ -265,12 +65,23 @@ function buildThread(history: ConversationRow[], hidden: Set<string>, live: Chat
       label: `${formatDay(row.started_at)} · ${row.mode === "call" ? "Talk" : "Chat"}`,
     });
     row.transcript.forEach((line, index) =>
-      items.push({ kind: "message", key: `${row.conversation_id}-${index}`, from: line.from, text: line.text }),
+      items.push({
+        kind: "message",
+        key: `${row.conversation_id}-${index}`,
+        from: line.from,
+        text: line.text,
+      }),
     );
   }
   if (live.length > 0) {
     if (past.length > 0) items.push({ kind: "divider", key: "d-now", label: "Today" });
-    for (const message of live) items.push({ kind: "message", key: `live-${message.id}`, from: message.from, text: message.text });
+    for (const message of live)
+      items.push({
+        kind: "message",
+        key: `live-${message.id}`,
+        from: message.from,
+        text: message.text,
+      });
   }
   return items;
 }
@@ -295,7 +106,6 @@ function Thread({
   sessionKindRef,
   error,
   setError,
-  loggedIn,
 }: {
   items: ThreadItem[];
   mode: Mode;
@@ -305,13 +115,11 @@ function Thread({
   sessionKindRef: { current: Mode | null };
   error: string | null;
   setError: (message: string | null) => void;
-  loggedIn: boolean;
 }) {
   const { status } = useConversationStatus();
   const { startSession, endSession, sendUserMessage } = useConversationControls();
   const { isMuted, setMuted } = useConversationInput();
   const { isSpeaking } = useConversationMode();
-  const [showFeedback, setShowFeedback] = useState(false);
   const pendingText = useRef<string[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const connected = status === "connected";
@@ -324,7 +132,11 @@ function Thread({
       setError(null);
       sessionKindRef.current = kind;
       const greeting =
-        kind === "chat" ? "" : continuing ? "I'm here. Go ahead whenever you're ready." : variables.greeting;
+        kind === "chat"
+          ? ""
+          : continuing
+            ? "I'm here. Go ahead whenever you're ready."
+            : variables.greeting;
       try {
         startSession({
           agentId: AGENT_ID,
@@ -394,20 +206,15 @@ function Thread({
       aria-pressed={isMuted}
       className="flex size-10 items-center justify-center rounded-full text-ink hover:bg-[#F3F3F3]"
     >
-      {isMuted ? <MicOff className="size-6" aria-hidden="true" /> : <Mic className="size-6" aria-hidden="true" />}
+      {isMuted ? (
+        <MicOff className="size-6" aria-hidden="true" />
+      ) : (
+        <Mic className="size-6" aria-hidden="true" />
+      )}
     </button>
   ) : null;
 
-  const right = inCall && !loggedIn ? (
-    <button
-      type="button"
-      onClick={switchToChat}
-      aria-label="End call"
-      className="flex size-12 items-center justify-center rounded-full bg-[#E0504B] text-white hover:bg-[#c9433e]"
-    >
-      <Phone className="size-5 rotate-[135deg] fill-current" aria-hidden="true" />
-    </button>
-  ) : inCall ? (
+  const right = inCall ? (
     <button
       type="button"
       onClick={switchToChat}
@@ -443,7 +250,10 @@ function Thread({
           </Orb>
         </div>
       ) : (
-        <div className="mt-2 flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto pb-6" aria-live="polite">
+        <div
+          className="mt-2 flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto pb-6"
+          aria-live="polite"
+        >
           {items.map((item) =>
             item.kind === "divider" ? (
               <div key={item.key} className="flex items-center gap-3 text-sm text-[#7A857F]">
@@ -452,17 +262,24 @@ function Thread({
                 <span className="h-px flex-1 bg-[#E6E6E6]" />
               </div>
             ) : item.from === "user" ? (
-              <div key={item.key} className="max-w-[85%] self-end rounded-[1.75rem] bg-[#F3F3F3] px-5 py-3 text-lg">
+              <div
+                key={item.key}
+                className="max-w-[85%] self-end rounded-[1.75rem] bg-[#F3F3F3] px-5 py-3 text-lg"
+              >
                 {item.text}
               </div>
             ) : (
               <div key={item.key} className="flex items-start gap-4">
                 <OraAvatar />
-                <p className="max-w-[44rem] whitespace-pre-line text-xl leading-relaxed">{item.text}</p>
+                <p className="max-w-[44rem] whitespace-pre-line text-xl leading-relaxed">
+                  {item.text}
+                </p>
               </div>
             ),
           )}
-          {status === "connecting" && !inCall ? <p className="text-[#7A857F]">Ora is reading…</p> : null}
+          {status === "connecting" && !inCall ? (
+            <p className="text-[#7A857F]">Ora is reading…</p>
+          ) : null}
           <div ref={bottomRef} />
         </div>
       )}
@@ -474,7 +291,9 @@ function Thread({
             style={{
               ...ORB_STYLE,
               transform: isSpeaking ? "scale(1.12)" : "scale(1)",
-              boxShadow: isSpeaking ? "0 0 0 10px #F1F8FD, 0 0 0 20px #F7FBFE" : "0 0 0 8px #F1F8FD",
+              boxShadow: isSpeaking
+                ? "0 0 0 10px #F1F8FD, 0 0 0 20px #F7FBFE"
+                : "0 0 0 8px #F1F8FD",
             }}
             aria-hidden="true"
           />
@@ -488,27 +307,15 @@ function Thread({
         </p>
       ) : null}
 
-      {showFeedback && !loggedIn ? (
-        <FeedbackCard mode={mode} seconds={0} onDone={() => setShowFeedback(false)} />
-      ) : (
-        <Composer
-          onSend={send}
-          outlined={!inCall}
-          left={left}
-          right={right}
-          placeholder={continuing ? "Message Ora" : "Send a message to start a chat"}
-        />
-      )}
+      <Composer
+        onSend={send}
+        outlined={!inCall}
+        left={left}
+        right={right}
+        placeholder={continuing ? "Message Ora" : "Send a message to start a chat"}
+      />
       <p className="mt-4 text-center text-sm text-muted">
         Ora can make mistakes. Always double-check info.
-        {loggedIn ? null : (
-          <>
-            {" · "}
-            <button type="button" onClick={() => setShowFeedback(true)} className="underline underline-offset-4">
-              Share feedback
-            </button>
-          </>
-        )}
       </p>
     </main>
   );
@@ -595,7 +402,9 @@ function Stage() {
     // ElevenLabs writes the summary and analysis a little after a session ends.
     if (!tokenRef.current) return;
     refreshTimers.current.forEach((id) => window.clearTimeout(id));
-    refreshTimers.current = [8000, 25000, 60000].map((delay) => window.setTimeout(() => void refreshMemory(), delay));
+    refreshTimers.current = [8000, 25000, 60000].map((delay) =>
+      window.setTimeout(() => void refreshMemory(), delay),
+    );
   }
 
   // Ora's update_memory client tool: it sends the full merged profile and analysis.
@@ -604,10 +413,17 @@ function Stage() {
     const conversationId = conversationIdRef.current;
     const { user_profile, analysis } = params ?? {};
     if (!token || !conversationId) return "Not saved: the person isn't logged in.";
-    if (typeof user_profile !== "string" || typeof analysis !== "string") return "Not saved: missing fields.";
+    if (typeof user_profile !== "string" || typeof analysis !== "string")
+      return "Not saved: missing fields.";
     try {
       await saveMemoryFromOra({
-        data: { token, conversationId, mode: sessionKindRef.current ?? "chat", user_profile, analysis },
+        data: {
+          token,
+          conversationId,
+          mode: sessionKindRef.current ?? "chat",
+          user_profile,
+          analysis,
+        },
       });
       return "Saved.";
     } catch {
@@ -615,7 +431,10 @@ function Stage() {
     }
   }
 
-  const items = useMemo(() => buildThread(memory?.conversations ?? [], visitIds, live), [memory, visitIds, live]);
+  const items = useMemo(
+    () => buildThread(memory?.conversations ?? [], visitIds, live),
+    [memory, visitIds, live],
+  );
   const variables = memory?.variables ?? NEW_VISITOR_VARIABLES;
 
   return (
@@ -635,21 +454,26 @@ function Stage() {
         sessionKindRef={sessionKindRef}
         error={error}
         setError={setError}
-        loggedIn={Boolean(userId)}
       />
     </ConversationProvider>
   );
 }
 
 export default function CallScreen() {
-  // Logging in or out starts a fresh page: the open session ends and nothing from the
-  // previous account (or the logged-out visit) stays on screen.
+  // Logged-in visitors get the continuous thread with memory; everyone else the original page.
+  // Logging in or out starts fresh: the open session ends and nothing from before stays on screen.
   const { ready, session } = useSupabaseSession();
   const account = session?.user.id ?? "guest";
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-white text-ink">
       <TopBar />
-      {ready ? <Stage key={account} /> : <div className="flex-1" />}
+      {!ready ? (
+        <div className="flex-1" />
+      ) : session ? (
+        <Stage key={account} />
+      ) : (
+        <GuestStage key={account} />
+      )}
     </div>
   );
 }
