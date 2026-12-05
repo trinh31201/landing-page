@@ -435,22 +435,26 @@ function ConversationView({
   const bottomRef = useRef<HTMLDivElement>(null);
   const connected = status === "connected";
 
-  // Start the session once.
+  // Start the session once. It starts on the next tick, so React's development double-mount
+  // (which makes ConversationProvider end any pending session) cancels the timer instead.
   useEffect(() => {
     if (started.current) return;
-    started.current = true;
-    (async () => {
-      try {
-        await startSession({ agentId: AGENT_ID, dynamicVariables: variables });
-      } catch {
-        setError(
-          mode === "call"
-            ? "We couldn’t start the call. Please allow microphone access in your browser and try again."
-            : "We couldn’t start the chat. Please try again.",
-        );
-        onEnded();
-      }
-    })();
+    const timer = window.setTimeout(() => {
+      started.current = true;
+      (async () => {
+        try {
+          await startSession({ agentId: AGENT_ID, dynamicVariables: variables });
+        } catch {
+          setError(
+            mode === "call"
+              ? "We couldn’t start the call. Please allow microphone access in your browser and try again."
+              : "We couldn’t start the chat. Please try again.",
+          );
+          onEnded();
+        }
+      })();
+    }, 0);
+    return () => window.clearTimeout(timer);
     // Start once with the memory we had when the conversation began.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, onEnded, setError, startSession]);
