@@ -140,7 +140,7 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
             Log in for a more personalized experience
           </h2>
           <p className="mt-2 text-center text-sm text-muted">
-            Ora will remember your conversations.
+            Includes long-term memory and your conversation history on any device.
           </p>
           <button type="button" onClick={google} className={`${secondaryClass} mt-6`}>
             <GoogleIcon />
