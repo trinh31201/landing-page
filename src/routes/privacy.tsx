@@ -8,7 +8,7 @@ export const Route = createFileRoute("/privacy")({
 
 function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="December 4, 2026">
+    <LegalPage title="Privacy Policy" updated="December 5, 2026">
       <p>
         This policy explains what information Ora collects, how we use it, and the choices you have. “Ora”, “we”,
         and “us” mean the Ora service at oracompanion.com, run by Trinh Dinh.
@@ -28,7 +28,9 @@ function Privacy() {
           may store audio recordings of calls.
         </li>
         <li>
-          <b>Photos and files</b> you choose to share in chat, such as skin photos or test results.
+          <b>Photos and files</b> you choose to share in chat, such as skin photos or test results. They are
+          stored with your conversation and sent to ElevenLabs and Anthropic so Ora can read them. We only use them
+          to help you, never sell them, and you can ask us to delete them anytime.
         </li>
         <li>
           <b>Summaries Ora creates after each conversation</b>, such as your possible triggers, next step, and
@@ -51,7 +53,10 @@ function Privacy() {
 
       <h2>How we use it</h2>
       <ul>
-        <li>To run Ora: hear you, respond, and remember what you have told it during the conversation.</li>
+        <li>
+          To run Ora: hear you, respond, and remember what you have told it. If you log in, Ora also remembers your
+          earlier conversations.
+        </li>
         <li>To look for patterns and possible triggers in your story.</li>
         <li>To contact you about early access.</li>
         <li>To fix problems, keep Ora safe, and improve the service.</li>
@@ -76,6 +81,9 @@ function Privacy() {
           conversations.
         </li>
         <li>
+          <b>Supabase</b> handles login and stores your saved conversations if you log in.
+        </li>
+        <li>
           <b>Vercel</b> hosts our website.
         </li>
       </ul>
@@ -92,8 +100,9 @@ function Privacy() {
 
       <h2>How long we keep it</h2>
       <p>
-        We keep conversations, transcripts and recordings for up to 90 days, then delete them automatically. We
-        keep your email until you unsubscribe or ask us to delete it.
+        ElevenLabs keeps its copy of conversations, transcripts, recordings, photos and files for up to 90 days,
+        then deletes it automatically. If you log in, your saved conversation history stays in your account until
+        you ask us to delete it. We keep your email until you unsubscribe or ask us to delete it.
       </p>
 
       <h2>Your choices</h2>
