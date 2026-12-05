@@ -139,10 +139,6 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
           <h2 className="mt-4 text-center font-display text-2xl font-semibold">
             Log in for a more personalized experience
           </h2>
-          <p className="mt-2 text-center text-sm text-muted">
-            Includes long-term memory, saved conversations on any device, and early access to new
-            features.
-          </p>
           <button type="button" onClick={google} className={`${secondaryClass} mt-6`}>
             <GoogleIcon />
             Continue with Google
