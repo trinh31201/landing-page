@@ -1,0 +1,160 @@
+name: Wire direct Google OAuth
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/wire-direct-google.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  wire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Patch auth server + client for direct Google
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+
+          server = Path("src/lib/auth/server.ts")
+          client = Path("src/lib/auth/client.ts")
+          st = server.read_text()
+          ct = client.read_text()
+
+          if "GOOGLE_CLIENT_ID" not in st:
+              old = (
+                  'const grokIssuer = env("GROK_AUTH_ISSUER") ?? GROK_ISSUER_DEFAULT;\n'
+                  'const grokClientId = env("GROK_AUTH_CLIENT_ID") ?? PREVIEW_CLIENT_ID;\n'
+                  'const grokClientSecret = env("GROK_AUTH_CLIENT_SECRET") ?? PREVIEW_CLIENT_SECRET;\n'
+                  '\n'
+                  '/** True when federated sign-in is active (real auth is enforced). */\n'
+                  'export const authConfigured =\n'
+                  '  !authDisabled && Boolean(grokClientId && grokClientSecret);'
+              )
+              new = (
+                  'const grokIssuer = env("GROK_AUTH_ISSUER") ?? GROK_ISSUER_DEFAULT;\n'
+                  'const grokClientId = env("GROK_AUTH_CLIENT_ID") ?? PREVIEW_CLIENT_ID;\n'
+                  'const grokClientSecret = env("GROK_AUTH_CLIENT_SECRET") ?? PREVIEW_CLIENT_SECRET;\n'
+                  '\n'
+                  '// Direct Google OAuth (own Google Cloud client) for self-hosted Vercel.\n'
+                  'const googleClientId = env("GOOGLE_CLIENT_ID");\n'
+                  'const googleClientSecret = env("GOOGLE_CLIENT_SECRET");\n'
+                  'const googleConfigured = Boolean(googleClientId && googleClientSecret);\n'
+                  '\n'
+                  '/** True when federated sign-in is active (real auth is enforced). */\n'
+                  'export const authConfigured =\n'
+                  '  !authDisabled && Boolean(grokClientId && grokClientSecret);'
+              )
+              if old not in st:
+                  raise SystemExit("server block1 missing")
+              st = st.replace(old, new, 1)
+
+              old2 = (
+                  '      trustedProviders: [\n'
+                  '        ...GROK_PROVIDERS.map((p) => p.providerId),\n'
+                  '        GATE_PROVIDER_ID,\n'
+                  '      ],'
+              )
+              new2 = (
+                  '      trustedProviders: [\n'
+                  '        ...GROK_PROVIDERS.map((p) => p.providerId),\n'
+                  '        ...(googleConfigured ? ["google"] : []),\n'
+                  '        GATE_PROVIDER_ID,\n'
+                  '      ],'
+              )
+              if old2 not in st:
+                  raise SystemExit("server block2 missing")
+              st = st.replace(old2, new2, 1)
+
+              old3 = (
+                  '  // Local email/password — toggled only via `./email-password` (not a plugin).\n'
+                  '  ...(emailAndPasswordEnabled ? { emailAndPassword: { enabled: true } } : {}),\n'
+                  '\n'
+                  '  // `__Host-` prefixed cookies:'
+              )
+              new3 = (
+                  '  // Local email/password — toggled only via `./email-password` (not a plugin).\n'
+                  '  ...(emailAndPasswordEnabled ? { emailAndPassword: { enabled: true } } : {}),\n'
+                  '\n'
+                  '  // Direct Google (Google Cloud OAuth client). Set GOOGLE_CLIENT_ID +\n'
+                  '  // GOOGLE_CLIENT_SECRET in Vercel. Callback URL in Google Cloud:\n'
+                  '  //   {BETTER_AUTH_URL}/api/auth/callback/google\n'
+                  '  ...(googleConfigured\n'
+                  '    ? {\n'
+                  '        socialProviders: {\n'
+                  '          google: {\n'
+                  '            clientId: googleClientId as string,\n'
+                  '            clientSecret: googleClientSecret as string,\n'
+                  '            prompt: "select_account",\n'
+                  '          },\n'
+                  '        },\n'
+                  '      }\n'
+                  '    : {}),\n'
+                  '\n'
+                  '  // `__Host-` prefixed cookies:'
+              )
+              if old3 not in st:
+                  raise SystemExit("server block3 missing")
+              st = st.replace(old3, new3, 1)
+              server.write_text(st)
+              print("patched server.ts")
+          else:
+              print("server.ts already has Google")
+
+          if 'providerId === "google"' not in ct:
+              old = (
+                  '  const { data, error } = await authClient.signIn.oauth2({\n'
+                  '    providerId,\n'
+                  '    callbackURL,\n'
+                  '    errorCallbackURL,\n'
+                  '  });\n'
+                  '  if (error) throw new Error(error.message ?? "Sign-in failed");\n'
+                  '  if (data?.url) window.location.href = data.url;\n'
+                  '}'
+              )
+              new = (
+                  '  // Native Better Auth social providers (e.g. direct Google) use `.social`;\n'
+                  '  // Grok broker upstreams use generic OAuth (`.oauth2`).\n'
+                  '  if (providerId === "google") {\n'
+                  '    const { data, error } = await authClient.signIn.social({\n'
+                  '      provider: "google",\n'
+                  '      callbackURL,\n'
+                  '      errorCallbackURL,\n'
+                  '    });\n'
+                  '    if (error) throw new Error(error.message ?? "Sign-in failed");\n'
+                  '    if (data?.url) window.location.href = data.url;\n'
+                  '    return;\n'
+                  '  }\n'
+                  '\n'
+                  '  const { data, error } = await authClient.signIn.oauth2({\n'
+                  '    providerId,\n'
+                  '    callbackURL,\n'
+                  '    errorCallbackURL,\n'
+                  '  });\n'
+                  '  if (error) throw new Error(error.message ?? "Sign-in failed");\n'
+                  '  if (data?.url) window.location.href = data.url;\n'
+                  '}'
+              )
+              if old not in ct:
+                  raise SystemExit("client block missing")
+              client.write_text(ct.replace(old, new, 1))
+              print("patched client.ts")
+          else:
+              print("client.ts already has Google")
+          PY
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/auth/server.ts src/lib/auth/client.ts
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Wire direct Google OAuth (Google Cloud client) for self-hosted Vercel"
+            git push
+          fi
