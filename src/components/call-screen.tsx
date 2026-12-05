@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ConversationProvider,
   useConversationControls,
@@ -8,24 +16,23 @@ import {
 } from "@elevenlabs/react";
 import { MessageSquare, Mic, MicOff, Phone } from "lucide-react";
 import { GuestStage } from "@/components/guest-talk";
-import { AGENT_ID, Composer, ORB_STYLE, OraAvatar, Orb } from "@/components/talk-parts";
 import { LoginButton } from "@/components/login-button";
-import { useSupabaseSession } from "@/lib/supabase";
+import { AGENT_ID, Composer, ORB_STYLE, OraAvatar, Orb } from "@/components/talk-parts";
 import {
   loadMemory,
   NEW_VISITOR_VARIABLES,
   recordConversation,
   saveMemoryFromOra,
-  type ConversationRow,
   type OraMemory,
   type OraVariables,
 } from "@/lib/ora-memory";
+import { loadMessages, saveMessage, type ChatMessage } from "@/lib/ora-messages";
+import { useSupabaseSession } from "@/lib/supabase";
 
 type Mode = "chat" | "call";
-type ChatMessage = { id: number; from: "ora" | "user"; text: string };
-type ThreadItem =
-  | { kind: "divider"; key: string; label: string }
-  | { kind: "message"; key: string; from: "ora" | "user"; text: string };
+
+/** Messages from the same sender within this gap share one timestamp, as in most chat apps. */
+const GROUP_GAP_MS = 5 * 60 * 1000;
 
 function TopBar() {
   return (
@@ -39,66 +46,174 @@ function TopBar() {
   );
 }
 
-function formatDay(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, {
+function dayKey(iso: string) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+/** "Today", "Yesterday", "Mon, Dec 1", or "Mon, Dec 1, 2025" for other years. */
+function dayLabel(iso: string) {
+  const d = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (dayKey(iso) === dayKey(today.toISOString())) return "Today";
+  if (dayKey(iso) === dayKey(yesterday.toISOString())) return "Yesterday";
+  return d.toLocaleDateString(undefined, {
     weekday: "short",
     month: "short",
     day: "numeric",
-    year: "numeric",
+    ...(d.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }),
   });
 }
 
-/** Past conversations (oldest first) followed by this visit's messages, as one thread. */
-function buildThread(
-  history: ConversationRow[],
-  hidden: Set<string>,
-  live: ChatMessage[],
-): ThreadItem[] {
-  const items: ThreadItem[] = [];
-  const past = history
-    .filter((row) => !hidden.has(row.conversation_id) && row.transcript.length > 0)
-    .sort((a, b) => a.started_at.localeCompare(b.started_at));
-  for (const row of past) {
-    items.push({
-      kind: "divider",
-      key: `d-${row.conversation_id}`,
-      label: `${formatDay(row.started_at)} · ${row.mode === "call" ? "Talk" : "Chat"}`,
-    });
-    row.transcript.forEach((line, index) =>
-      items.push({
-        kind: "message",
-        key: `${row.conversation_id}-${index}`,
-        from: line.from,
-        text: line.text,
-      }),
-    );
-  }
-  if (live.length > 0) {
-    if (past.length > 0) items.push({ kind: "divider", key: "d-now", label: "Today" });
-    for (const message of live)
-      items.push({
-        kind: "message",
-        key: `live-${message.id}`,
-        from: message.from,
-        text: message.text,
-      });
-  }
-  return items;
+function timeLabel(iso: string) {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
 /** The end of the thread as plain text, so a new session can carry on where the last one stopped. */
-function recentMessages(items: ThreadItem[]) {
-  const lines = items
-    .filter((item): item is Extract<ThreadItem, { kind: "message" }> => item.kind === "message")
+function recentMessages(messages: ChatMessage[]) {
+  let text = messages
     .slice(-30)
-    .map((item) => `${item.from === "user" ? "Person" : "Ora"}: ${item.text}`);
-  let text = lines.join("\n");
+    .map((m) => `${m.from === "user" ? "Person" : "Ora"}: ${m.text}`)
+    .join("\n");
   if (text.length > 6000) text = text.slice(text.length - 6000);
   return text || "None.";
 }
 
+function TypingDots() {
+  return (
+    <div className="flex items-start gap-4" role="status" aria-label="Ora is typing">
+      <OraAvatar />
+      <span className="mt-3 flex gap-1.5">
+        {[0, 150, 300].map((delay) => (
+          <span
+            key={delay}
+            className="size-2 animate-bounce rounded-full bg-[#A8B0AC]"
+            style={{ animationDelay: `${delay}ms` }}
+          />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+function MessageList({
+  messages,
+  hasMore,
+  loadingOlder,
+  onLoadOlder,
+  typing,
+}: {
+  messages: ChatMessage[];
+  hasMore: boolean;
+  loadingOlder: boolean;
+  onLoadOlder: () => void;
+  typing: boolean;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const firstId = messages[0]?.id;
+  const lastId = messages.at(-1)?.id;
+  const prev = useRef<{ firstId?: string; lastId?: string; height: number }>({ height: 0 });
+
+  // Like any chat app: start at the newest message, follow new ones while you're at the bottom,
+  // and keep your place when earlier messages load above.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const before = prev.current;
+    if (before.firstId && firstId !== before.firstId && lastId === before.lastId) {
+      el.scrollTop += el.scrollHeight - before.height;
+    } else {
+      const nearBottom = before.height - el.clientHeight - el.scrollTop < 160;
+      if (!before.lastId || nearBottom || messages.at(-1)?.from === "user")
+        el.scrollTop = el.scrollHeight;
+    }
+    prev.current = { firstId, lastId, height: el.scrollHeight };
+  }, [firstId, lastId, messages, typing]);
+
+  return (
+    <div
+      ref={scrollRef}
+      className="mt-2 flex min-h-0 flex-1 flex-col overflow-y-auto pb-6"
+      aria-live="polite"
+    >
+      {hasMore ? (
+        <button
+          type="button"
+          onClick={onLoadOlder}
+          disabled={loadingOlder}
+          className="mx-auto mb-6 rounded-full border border-[#E6E6E6] px-4 py-2 text-sm text-[#7A857F] hover:bg-[#F3F3F3]"
+        >
+          {loadingOlder ? "Loading…" : "Load earlier messages"}
+        </button>
+      ) : null}
+      {messages.map((message, index) => {
+        const before = messages[index - 1];
+        const after = messages[index + 1];
+        const newDay = !before || dayKey(before.at) !== dayKey(message.at);
+        const startsGroup =
+          newDay ||
+          before.from !== message.from ||
+          Date.parse(message.at) - Date.parse(before.at) > GROUP_GAP_MS;
+        const endsGroup =
+          !after ||
+          after.from !== message.from ||
+          dayKey(after.at) !== dayKey(message.at) ||
+          Date.parse(after.at) - Date.parse(message.at) > GROUP_GAP_MS;
+        return (
+          <Fragment key={message.id}>
+            {newDay ? (
+              <div className="my-6 flex items-center gap-3 text-sm text-[#7A857F]">
+                <span className="h-px flex-1 bg-[#E6E6E6]" />
+                {dayLabel(message.at)}
+                <span className="h-px flex-1 bg-[#E6E6E6]" />
+              </div>
+            ) : null}
+            <div className={startsGroup ? "mt-6" : "mt-2"}>
+              {message.from === "user" ? (
+                <div className="ml-auto w-fit max-w-[85%] rounded-[1.75rem] bg-[#F3F3F3] px-5 py-3 text-lg whitespace-pre-line">
+                  {message.text}
+                </div>
+              ) : (
+                <div className="flex items-start gap-4">
+                  {startsGroup ? (
+                    <OraAvatar />
+                  ) : (
+                    <span className="w-9 flex-none" aria-hidden="true" />
+                  )}
+                  <p className="max-w-[44rem] text-xl leading-relaxed whitespace-pre-line">
+                    {message.text}
+                  </p>
+                </div>
+              )}
+              {endsGroup ? (
+                <time
+                  dateTime={message.at}
+                  className={`mt-1 block text-xs text-[#9AA39E] ${message.from === "user" ? "text-right" : "pl-13"}`}
+                >
+                  {timeLabel(message.at)}
+                </time>
+              ) : null}
+            </div>
+          </Fragment>
+        );
+      })}
+      {typing ? (
+        <div className="mt-6">
+          <TypingDots />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Thread({
-  items,
+  messages,
+  ready,
+  hasMore,
+  loadingOlder,
+  onLoadOlder,
   mode,
   setMode,
   variables,
@@ -107,7 +222,11 @@ function Thread({
   error,
   setError,
 }: {
-  items: ThreadItem[];
+  messages: ChatMessage[];
+  ready: boolean;
+  hasMore: boolean;
+  loadingOlder: boolean;
+  onLoadOlder: () => void;
   mode: Mode;
   setMode: (mode: Mode) => void;
   variables: OraVariables;
@@ -121,10 +240,9 @@ function Thread({
   const { isMuted, setMuted } = useConversationInput();
   const { isSpeaking } = useConversationMode();
   const pendingText = useRef<string[]>([]);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const connected = status === "connected";
   const idle = status === "disconnected";
-  const continuing = items.length > 0;
+  const continuing = messages.length > 0;
 
   // Start a session of the given kind, carrying the thread so far.
   const start = useCallback(
@@ -141,7 +259,7 @@ function Thread({
         startSession({
           agentId: AGENT_ID,
           textOnly: kind === "chat",
-          dynamicVariables: { ...variables, greeting, recent_messages: recentMessages(items) },
+          dynamicVariables: { ...variables, greeting, recent_messages: recentMessages(messages) },
         });
       } catch {
         sessionKindRef.current = null;
@@ -153,7 +271,7 @@ function Thread({
         if (kind === "call") setMode("chat");
       }
     },
-    [continuing, items, sessionKindRef, setError, setMode, startSession, variables],
+    [continuing, messages, sessionKindRef, setError, setMode, startSession, variables],
   );
 
   // Talk mode: once any chat session has closed, open a voice session. It starts on the next
@@ -164,16 +282,12 @@ function Thread({
     return () => window.clearTimeout(timer);
   }, [mode, idle, start]);
 
-  // A message typed while no session was open goes out as soon as one connects.
+  // Messages typed while no session was open go out as soon as one connects.
   useEffect(() => {
     if (!connected) return;
     for (const text of pendingText.current) sendUserMessage(text);
     pendingText.current = [];
   }, [connected, sendUserMessage]);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [items.length]);
 
   function send(text: string) {
     addMessage("user", text);
@@ -233,10 +347,14 @@ function Thread({
       <Phone className="size-5 fill-current" aria-hidden="true" />
     </button>
   );
+  // Ora is "typing" while a typed message waits for its reply.
+  const typing = !inCall && messages.at(-1)?.from === "user" && !idle;
 
   return (
     <main className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-5 pb-6 sm:px-8">
-      {items.length === 0 && !inCall ? (
+      {!ready ? (
+        <div className="flex-1" />
+      ) : messages.length === 0 && !inCall ? (
         <div className="flex flex-1 items-center justify-center py-8">
           <Orb>
             <button
@@ -250,38 +368,13 @@ function Thread({
           </Orb>
         </div>
       ) : (
-        <div
-          className="mt-2 flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto pb-6"
-          aria-live="polite"
-        >
-          {items.map((item) =>
-            item.kind === "divider" ? (
-              <div key={item.key} className="flex items-center gap-3 text-sm text-[#7A857F]">
-                <span className="h-px flex-1 bg-[#E6E6E6]" />
-                {item.label}
-                <span className="h-px flex-1 bg-[#E6E6E6]" />
-              </div>
-            ) : item.from === "user" ? (
-              <div
-                key={item.key}
-                className="max-w-[85%] self-end rounded-[1.75rem] bg-[#F3F3F3] px-5 py-3 text-lg"
-              >
-                {item.text}
-              </div>
-            ) : (
-              <div key={item.key} className="flex items-start gap-4">
-                <OraAvatar />
-                <p className="max-w-[44rem] whitespace-pre-line text-xl leading-relaxed">
-                  {item.text}
-                </p>
-              </div>
-            ),
-          )}
-          {status === "connecting" && !inCall ? (
-            <p className="text-[#7A857F]">Ora is reading…</p>
-          ) : null}
-          <div ref={bottomRef} />
-        </div>
+        <MessageList
+          messages={messages}
+          hasMore={hasMore}
+          loadingOlder={loadingOlder}
+          onLoadOlder={onLoadOlder}
+          typing={typing}
+        />
       )}
 
       {inCall ? (
@@ -321,34 +414,57 @@ function Thread({
   );
 }
 
+/** The Talk page for logged-in visitors: one ongoing thread, saved message by message. */
 function Stage() {
   const [mode, setMode] = useState<Mode>("chat");
-  const [live, setLive] = useState<ChatMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const nextId = useRef(1);
-  const lastTyped = useRef<string | null>(null);
   const modeRef = useRef<Mode>("chat");
   modeRef.current = mode;
   /** Kind of the session that's open (or opening), so an ended voice session drops back to chat. */
   const sessionKindRef = useRef<Mode | null>(null);
-  /** Conversations from this visit: shown from `live`, so hidden from the saved history. */
-  const [visitIds, setVisitIds] = useState<Set<string>>(() => new Set());
+  const conversationIdRef = useRef<string | null>(null);
+  const lastTyped = useRef<string | null>(null);
 
-  // Signed-in visitors: their saved conversations and Ora's memory of them.
+  // The thread: newest page first, older pages on request.
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [ready, setReady] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+
+  useEffect(() => {
+    loadMessages()
+      .then((page) => {
+        setMessages(page.messages);
+        setHasMore(page.hasMore);
+      })
+      .catch(() => setError("We couldn’t load your messages. Please reload the page."))
+      .finally(() => setReady(true));
+  }, []);
+
+  async function loadOlder() {
+    if (!messages[0] || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const page = await loadMessages(messages[0].at);
+      setMessages((current) => [...page.messages, ...current]);
+      setHasMore(page.hasMore);
+    } catch {
+      // Leave the button so they can try again.
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
+
+  // Ora's memory of them (profile, analysis, last summary), passed to each new session.
   const { session } = useSupabaseSession();
-  const userId = session?.user.id ?? null;
   const tokenRef = useRef<string | null>(null);
   tokenRef.current = session?.access_token ?? null;
   const [memory, setMemory] = useState<OraMemory | null>(null);
   const refreshTimers = useRef<number[]>([]);
-  const conversationIdRef = useRef<string | null>(null);
 
   const refreshMemory = useCallback(async () => {
     const token = tokenRef.current;
-    if (!token) {
-      setMemory(null);
-      return;
-    }
+    if (!token) return;
     try {
       setMemory(await loadMemory({ data: { token } }));
     } catch {
@@ -357,15 +473,26 @@ function Stage() {
   }, []);
 
   useEffect(() => {
-    if (userId) void refreshMemory();
-    else setMemory(null);
-  }, [userId, refreshMemory]);
+    void refreshMemory();
+    const timers = refreshTimers.current;
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [refreshMemory]);
 
-  useEffect(() => () => refreshTimers.current.forEach((id) => window.clearTimeout(id)), []);
-
+  // Every message is shown and saved the moment it's sent or received.
   const addMessage = useCallback((from: "ora" | "user", text: string) => {
     if (from === "user") lastTyped.current = text;
-    setLive((current) => [...current, { id: nextId.current++, from, text }]);
+    const message: ChatMessage = {
+      id: crypto.randomUUID(),
+      from,
+      text,
+      at: new Date().toISOString(),
+    };
+    setMessages((current) => [...current, message]);
+    saveMessage(
+      message,
+      conversationIdRef.current,
+      sessionKindRef.current ?? modeRef.current,
+    ).catch(() => setError("A message didn’t save. Check your connection."));
   }, []);
 
   // Messages from Ora, and spoken words while talking.
@@ -388,10 +515,9 @@ function Stage() {
 
   function handleConnect({ conversationId }: { conversationId: string }) {
     conversationIdRef.current = conversationId;
-    setVisitIds((ids) => new Set(ids).add(conversationId));
     const token = tokenRef.current;
-    const kind = sessionKindRef.current ?? modeRef.current;
     if (!token) return;
+    const kind = sessionKindRef.current ?? modeRef.current;
     recordConversation({ data: { token, conversationId, mode: kind } }).catch(() => {});
   }
 
@@ -399,8 +525,7 @@ function Stage() {
     // Ora hung up or the voice session dropped: carry on in chat.
     if (sessionKindRef.current === "call" && modeRef.current === "call") setMode("chat");
     sessionKindRef.current = null;
-    // ElevenLabs writes the summary and analysis a little after a session ends.
-    if (!tokenRef.current) return;
+    // ElevenLabs writes its notes a little after a session ends; then memory can update.
     refreshTimers.current.forEach((id) => window.clearTimeout(id));
     refreshTimers.current = [8000, 25000, 60000].map((delay) =>
       window.setTimeout(() => void refreshMemory(), delay),
@@ -431,11 +556,7 @@ function Stage() {
     }
   }
 
-  const items = useMemo(
-    () => buildThread(memory?.conversations ?? [], visitIds, live),
-    [memory, visitIds, live],
-  );
-  const variables = memory?.variables ?? NEW_VISITOR_VARIABLES;
+  const variables = useMemo(() => memory?.variables ?? NEW_VISITOR_VARIABLES, [memory]);
 
   return (
     <ConversationProvider
@@ -446,7 +567,11 @@ function Stage() {
       onError={() => setError("Something went wrong. Please try again.")}
     >
       <Thread
-        items={items}
+        messages={messages}
+        ready={ready}
+        hasMore={hasMore}
+        loadingOlder={loadingOlder}
+        onLoadOlder={loadOlder}
         mode={mode}
         setMode={setMode}
         variables={variables}
@@ -460,7 +585,7 @@ function Stage() {
 }
 
 export default function CallScreen() {
-  // Logged-in visitors get the continuous thread with memory; everyone else the original page.
+  // Logged-in visitors get the ongoing thread with memory; everyone else the original page.
   // Logging in or out starts fresh: the open session ends and nothing from before stays on screen.
   const { ready, session } = useSupabaseSession();
   const account = session?.user.id ?? "guest";
