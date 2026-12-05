@@ -2,7 +2,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { mergeMemory, type Memory } from "./ora-merge.server";
 
 // A dev copy of the agent can be used locally via VITE_ORA_AGENT_ID.
-export const ORA_AGENT_ID = process.env.VITE_ORA_AGENT_ID?.trim() || "agent_0801m8jr36r3eywrvkmy8grnsg6a";
+export const ORA_AGENT_ID =
+  process.env.VITE_ORA_AGENT_ID?.trim() || "agent_0801m8jr36r3eywrvkmy8grnsg6a";
 const ELEVENLABS_API = "https://api.elevenlabs.io/v1/convai/conversations";
 
 export type TranscriptLine = { from: "ora" | "user"; text: string };
@@ -55,7 +56,7 @@ type ElevenLabsConversation = {
   analysis?: {
     transcript_summary?: string | null;
     call_summary_title?: string | null;
-    data_collection_results?: Record<string, { value?: unknown } | undefined>;
+    data_collection_results?: Record<string, { name?: string; value?: unknown } | undefined>;
   } | null;
 };
 
@@ -75,7 +76,15 @@ function text(value: unknown): string | null {
 
 /** Map an ElevenLabs conversation onto the columns we store. */
 export function toRowFields(conversation: ElevenLabsConversation) {
-  const results = conversation.analysis?.data_collection_results ?? {};
+  // Results are keyed by the data collection item's id (e.g. "aitem_…"); find each by its name.
+  const results = Object.values(conversation.analysis?.data_collection_results ?? {});
+  const field = (name: string) =>
+    text(
+      (
+        results.find((item) => item?.name === name) ??
+        conversation.analysis?.data_collection_results?.[name]
+      )?.value,
+    );
   const transcript: TranscriptLine[] = (conversation.transcript ?? [])
     .map((line) => ({
       from: line.role === "user" ? ("user" as const) : ("ora" as const),
@@ -87,9 +96,9 @@ export function toRowFields(conversation: ElevenLabsConversation) {
     status: conversation.status ?? "pending",
     title: text(conversation.analysis?.call_summary_title),
     summary: text(conversation.analysis?.transcript_summary),
-    user_profile: text(results.user_profile?.value),
-    analysis: text(results.analysis?.value),
-    what_user_learned: text(results.what_user_learned?.value),
+    user_profile: field("user_profile"),
+    analysis: field("analysis"),
+    what_user_learned: field("what_user_learned"),
     transcript,
     duration_secs: conversation.metadata?.call_duration_secs ?? null,
     ...(startUnix ? { started_at: new Date(startUnix * 1000).toISOString() } : {}),
@@ -120,10 +129,12 @@ export async function ensureConversation(
   if (existing) return;
   const conversation = await fetchConversation(conversationId);
   if (conversation.agent_id !== ORA_AGENT_ID) throw new Error("Not an Ora conversation.");
-  const { error } = await supabase.from("ora_conversations").upsert(
-    { conversation_id: conversationId, user_id: userId, mode, status: "pending" },
-    { onConflict: "conversation_id", ignoreDuplicates: true },
-  );
+  const { error } = await supabase
+    .from("ora_conversations")
+    .upsert(
+      { conversation_id: conversationId, user_id: userId, mode, status: "pending" },
+      { onConflict: "conversation_id", ignoreDuplicates: true },
+    );
   if (error) throw new Error(error.message);
 }
 
@@ -135,7 +146,10 @@ export async function listConversations(supabase: SupabaseClient): Promise<Conve
     .order("started_at", { ascending: false })
     .limit(30);
   if (error) throw new Error(error.message);
-  return ((data ?? []) as ConversationRow[]).map((row) => ({ ...row, transcript: normalizeTranscript(row.transcript) }));
+  return ((data ?? []) as ConversationRow[]).map((row) => ({
+    ...row,
+    transcript: normalizeTranscript(row.transcript),
+  }));
 }
 
 /** Accepts both our { from, text } lines and ElevenLabs-style { role, message } lines from older rows. */
@@ -218,7 +232,10 @@ export async function mergeUnmerged(
     } catch {
       // Let the next visit try again.
       row.memory_merged = false;
-      await supabase.from("ora_conversations").update({ memory_merged: false }).eq("conversation_id", row.conversation_id);
+      await supabase
+        .from("ora_conversations")
+        .update({ memory_merged: false })
+        .eq("conversation_id", row.conversation_id);
       break;
     }
   }
