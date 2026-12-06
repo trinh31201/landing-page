@@ -14,7 +14,7 @@ import {
   useConversationMode,
   useConversationStatus,
 } from "@elevenlabs/react";
-import { MessageSquare, Mic, MicOff, Phone } from "lucide-react";
+import { FileText, LoaderCircle, MessageSquare, Mic, MicOff, Phone, Plus } from "lucide-react";
 import { GuestStage } from "@/components/guest-talk";
 import { LoginButton } from "@/components/login-button";
 import { AGENT_ID, Composer, ORB_STYLE, OraAvatar, Orb } from "@/components/talk-parts";
@@ -26,6 +26,13 @@ import {
   type OraMemory,
   type OraVariables,
 } from "@/lib/ora-memory";
+import {
+  ACCEPT,
+  attachmentUrl,
+  prepareFile,
+  storeAttachment,
+  type Attachment,
+} from "@/lib/ora-files";
 import { loadMessages, saveMessage, type ChatMessage } from "@/lib/ora-messages";
 import { useSupabaseSession } from "@/lib/supabase";
 
@@ -78,7 +85,10 @@ function timeLabel(iso: string) {
 function recentMessages(messages: ChatMessage[]) {
   let text = messages
     .slice(-30)
-    .map((m) => `${m.from === "user" ? "Person" : "Ora"}: ${m.text}`)
+    .map((m) => {
+      const sent = m.attachment ? `(sent ${m.attachment.type.startsWith("image/") ? "a photo" : "a file"}) ` : "";
+      return `${m.from === "user" ? "Person" : "Ora"}: ${sent}${m.text}`;
+    })
     .join("\n");
   if (text.length > 6000) text = text.slice(text.length - 6000);
   return text || "None.";
@@ -104,6 +114,47 @@ function TypingDots() {
         ))}
       </span>
     </div>
+  );
+}
+
+/** A sent photo (as a thumbnail) or file (as a chip). Clicking opens it in a new tab. */
+function AttachmentView({ attachment }: { attachment: Attachment }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const isImage = attachment.type.startsWith("image/");
+
+  useEffect(() => {
+    let alive = true;
+    attachmentUrl(attachment.path)
+      .then((signed) => alive && setUrl(signed))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [attachment.path]);
+
+  if (isImage) {
+    return (
+      <a
+        href={url ?? undefined}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`Photo: ${attachment.name}`}
+        className="block size-52 overflow-hidden rounded-[1.25rem] bg-[#F3F3F3]"
+      >
+        {url ? <img src={url} alt="" className="size-full object-cover" /> : null}
+      </a>
+    );
+  }
+  return (
+    <a
+      href={url ?? undefined}
+      target="_blank"
+      rel="noreferrer"
+      className="flex max-w-72 items-center gap-3 rounded-2xl bg-[#F3F3F3] px-4 py-3 text-base hover:bg-[#EAEAEA]"
+    >
+      <FileText className="size-5 flex-none text-[#3F6B95]" aria-hidden="true" />
+      <span className="truncate">{attachment.name}</span>
+    </a>
   );
 }
 
@@ -181,8 +232,13 @@ function MessageList({
             ) : null}
             <div className={startsGroup ? "mt-6" : "mt-2"}>
               {message.from === "user" ? (
-                <div className="ml-auto w-fit max-w-[85%] rounded-[1.75rem] bg-[#F3F3F3] px-5 py-3 text-lg whitespace-pre-line">
-                  {message.text}
+                <div className="flex flex-col items-end gap-2">
+                  {message.attachment ? <AttachmentView attachment={message.attachment} /> : null}
+                  {message.text ? (
+                    <div className="w-fit max-w-[85%] rounded-[1.75rem] bg-[#F3F3F3] px-5 py-3 text-lg whitespace-pre-line">
+                      {message.text}
+                    </div>
+                  ) : null}
                 </div>
               ) : (
                 <div className="flex items-start gap-4">
@@ -240,17 +296,21 @@ function Thread({
   mode: Mode;
   setMode: (mode: Mode) => void;
   variables: OraVariables;
-  addMessage: (from: "ora" | "user", text: string) => void;
+  addMessage: (from: "ora" | "user", text: string, attachment?: Attachment) => void;
   sessionKindRef: { current: Mode | null };
   error: string | null;
   setError: (message: string | null) => void;
   userId: string;
 }) {
   const { status } = useConversationStatus();
-  const { startSession, endSession, sendUserMessage } = useConversationControls();
+  const { startSession, endSession, sendUserMessage, sendMultimodalMessage, uploadFile } =
+    useConversationControls();
   const { isMuted, setMuted } = useConversationInput();
   const { isSpeaking } = useConversationMode();
-  const pendingText = useRef<string[]>([]);
+  /** Things to send once a session connects (typed while none was open). */
+  const pending = useRef<Array<() => void>>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [sendingFile, setSendingFile] = useState(false);
   const connected = status === "connected";
   const idle = status === "disconnected";
   const continuing = messages.length > 0;
@@ -296,21 +356,48 @@ function Thread({
     return () => window.clearTimeout(timer);
   }, [mode, idle, start]);
 
-  // Messages typed while no session was open go out as soon as one connects.
+  // Messages and files sent while no session was open go out as soon as one connects.
   useEffect(() => {
     if (!connected) return;
-    for (const text of pendingText.current) sendUserMessage(text);
-    pendingText.current = [];
-  }, [connected, sendUserMessage]);
+    const jobs = pending.current;
+    pending.current = [];
+    for (const job of jobs) job();
+  }, [connected]);
+
+  function whenConnected(job: () => void) {
+    if (connected) return job();
+    pending.current.push(job);
+    if (idle) start("chat");
+  }
 
   function send(text: string) {
     addMessage("user", text);
-    if (connected) {
-      sendUserMessage(text);
-      return;
+    whenConnected(() => sendUserMessage(text));
+  }
+
+  // The "+" button: a photo or file, saved privately and handed to Ora to look at.
+  async function sendFile(picked: File) {
+    setError(null);
+    setSendingFile(true);
+    try {
+      const file = await prepareFile(picked);
+      const attachment = await storeAttachment(userId, file);
+      addMessage("user", "", attachment);
+      await new Promise<void>((resolve, reject) =>
+        whenConnected(() => {
+          uploadFile(file)
+            .then(({ fileId }) => {
+              sendMultimodalMessage({ fileIds: [fileId] });
+              resolve();
+            })
+            .catch(reject);
+        }),
+      );
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "That file didn’t send. Please try again.");
+    } finally {
+      setSendingFile(false);
     }
-    pendingText.current.push(text);
-    if (idle) start("chat");
   }
 
   // Count the call time while a voice session is connected.
@@ -349,7 +436,36 @@ function Thread({
         <Mic className="size-6" aria-hidden="true" />
       )}
     </button>
-  ) : null;
+  ) : (
+    <>
+      <button
+        type="button"
+        onClick={() => fileInput.current?.click()}
+        disabled={sendingFile}
+        aria-label="Send a photo or file"
+        className="flex size-10 items-center justify-center rounded-full text-ink hover:bg-[#F3F3F3] disabled:opacity-60"
+      >
+        {sendingFile ? (
+          <LoaderCircle className="size-6 animate-spin" aria-hidden="true" />
+        ) : (
+          <Plus className="size-6" aria-hidden="true" />
+        )}
+      </button>
+      <input
+        ref={fileInput}
+        type="file"
+        accept={ACCEPT}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void sendFile(file);
+        }}
+      />
+    </>
+  );
 
   const right = inCall ? (
     <button
@@ -505,13 +621,14 @@ function Stage() {
   }, [refreshMemory]);
 
   // Every message is shown and saved the moment it's sent or received.
-  const addMessage = useCallback((from: "ora" | "user", text: string) => {
-    if (from === "user") lastTyped.current = text;
+  const addMessage = useCallback((from: "ora" | "user", text: string, attachment?: Attachment) => {
+    if (from === "user" && text) lastTyped.current = text;
     const message: ChatMessage = {
       id: crypto.randomUUID(),
       from,
       text,
       at: new Date().toISOString(),
+      ...(attachment ? { attachment } : {}),
     };
     setMessages((current) => [...current, message]);
     saveMessage(
