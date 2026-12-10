@@ -372,6 +372,9 @@ export function GuestStage() {
     <ConversationProvider
       key={runId}
       textOnly={mode === "chat"}
+      // Guests have no memory, but Ora may still try to save (for example after the welcome answers).
+      // Without a handler the SDK errors and the chat drops, so answer it instead.
+      clientTools={{ update_memory: () => "Not saved: this visitor isn't signed in. Don't try to save again in this conversation." }}
       onMessage={handleIncoming}
       onError={() => setError("Something went wrong. Please try again.")}
     >
