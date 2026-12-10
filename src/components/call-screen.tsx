@@ -34,6 +34,7 @@ import {
   type Attachment,
 } from "@/lib/ora-files";
 import { loadMessages, saveMessage, type ChatMessage } from "@/lib/ora-messages";
+import { takeKeptAnswers } from "@/lib/intake";
 import { useSupabaseSession } from "@/lib/supabase";
 
 type Mode = "chat" | "call";
@@ -374,6 +375,17 @@ function Thread({
     addMessage("user", text);
     whenConnected(() => sendUserMessage(text));
   }
+
+  // Answers a guest gave to the welcome questions before signing in: send them once into the new
+  // account, so Ora answers again here and saves them to memory. Only for an empty thread.
+  const sentKept = useRef(false);
+  useEffect(() => {
+    if (!ready || sentKept.current) return;
+    sentKept.current = true;
+    const kept = takeKeptAnswers();
+    if (kept && messages.length === 0) send(kept);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   // The "+" button: a photo or file, saved privately and handed to Ora to look at.
   async function sendFile(picked: File) {

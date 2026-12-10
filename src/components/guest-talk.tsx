@@ -7,6 +7,9 @@ import {
   useConversationStatus,
 } from "@elevenlabs/react";
 import { Mic, MicOff, Phone, Square } from "lucide-react";
+import { GuestIntake } from "@/components/guest-intake";
+import { INTAKE_MESSAGE_START, isIntakeReply, keepForSignIn } from "@/lib/intake";
+import { getSupabase } from "@/lib/supabase";
 import { NEW_VISITOR_VARIABLES } from "@/lib/ora-memory";
 import {
   AGENT_ID,
@@ -20,7 +23,7 @@ import {
 // Ora's prompt and first message read these; visitors who aren't logged in have no memory.
 const GUEST_VARIABLES = { ...NEW_VISITOR_VARIABLES, recent_messages: "None." };
 
-type Mode = "idle" | "chat" | "call";
+type Mode = "intake" | "idle" | "chat" | "call";
 type ChatMessage = { id: number; from: "ora" | "user"; text: string };
 
 function formatTime(total: number) {
@@ -144,6 +147,11 @@ function ConversationView({
     sendUserMessage(text);
   }
 
+  // After Ora answers the welcome questions: quick Yes / Not quite, and an offer to save by signing in.
+  const showCheck = !ended && connected && isIntakeReply(messages);
+  const intakeIndex = messages.findIndex((m) => m.from === "user" && m.text.startsWith(INTAKE_MESSAGE_START));
+  const answeredIntake = intakeIndex >= 0 && messages.slice(intakeIndex + 1).some((m) => m.from === "ora");
+
   const label =
     mode === "call"
       ? ended
@@ -223,7 +231,7 @@ function ConversationView({
           message.from === "user" ? (
             <div
               key={message.id}
-              className="max-w-[85%] self-end rounded-[1.75rem] bg-[#F3F3F3] px-5 py-3 text-lg"
+              className="max-w-[85%] self-end whitespace-pre-line rounded-[1.75rem] bg-[#F3F3F3] px-5 py-3 text-lg"
             >
               {message.text}
             </div>
@@ -234,8 +242,23 @@ function ConversationView({
             </div>
           ),
         )}
+        {answeredIntake ? <SaveClueCard /> : null}
         <div ref={bottomRef} />
       </div>
+      {showCheck ? (
+        <div className="mb-3 flex flex-wrap gap-2.5">
+          {["Yes, that’s right", "Not quite"].map((text) => (
+            <button
+              key={text}
+              type="button"
+              onClick={() => handleSend(text)}
+              className="min-h-11 rounded-full bg-[#EAF3FC] px-5 text-base font-semibold text-[#163049] hover:bg-[#D6E7F7]"
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {ended ? (
         <FeedbackCard mode={mode} seconds={seconds} onDone={onRestart} />
       ) : (
@@ -255,9 +278,48 @@ function ConversationView({
   );
 }
 
+/** Offer to keep the answers and clue: signing in moves them into a new account. */
+function SaveClueCard() {
+  const [error, setError] = useState<string | null>(null);
+  const supabase = getSupabase();
+  if (!supabase) return null;
+
+  async function signIn() {
+    setError(null);
+    const { error } = await supabase!.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.href.split("#")[0] },
+    });
+    if (error) setError("Google sign-in didn’t start. Please try again.");
+  }
+
+  return (
+    <div className="rounded-3xl bg-[#F3F8FD] p-5">
+      <p className="font-display text-xl font-semibold text-[#163049]">Save your clue</p>
+      <p className="mt-1.5 leading-relaxed text-[#3E5873]">
+        Sign in, and Ora will keep your answers and remember you next time. Without signing in, this chat is gone
+        when you leave.
+      </p>
+      <button
+        type="button"
+        onClick={signIn}
+        className="mt-4 inline-flex min-h-12 items-center rounded-full bg-[#163049] px-6 font-semibold text-white hover:bg-[#0F2236]"
+      >
+        Sign in with Google
+      </button>
+      {error ? (
+        <p role="alert" className="mt-3 text-sm font-medium">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /** The original Talk page, for visitors who aren't logged in. */
 export function GuestStage() {
-  const [mode, setMode] = useState<Mode>("idle");
+  // New visitors start with the welcome questions; "I'd rather just talk" goes to the usual start.
+  const [mode, setMode] = useState<Mode>("intake");
   const [initialText, setInitialText] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [runId, setRunId] = useState(0);
@@ -313,7 +375,16 @@ export function GuestStage() {
       onMessage={handleIncoming}
       onError={() => setError("Something went wrong. Please try again.")}
     >
-      {mode === "idle" ? (
+      {mode === "intake" ? (
+        <GuestIntake
+          onDone={(message) => {
+            if (!message) return setMode("idle");
+            keepForSignIn(message);
+            begin("chat", message);
+          }}
+          onSkip={() => setMode("idle")}
+        />
+      ) : mode === "idle" ? (
         <StartView
           onCall={() => begin("call", null)}
           onChat={(text) => begin("chat", text)}
