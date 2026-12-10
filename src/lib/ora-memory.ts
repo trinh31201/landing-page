@@ -67,6 +67,14 @@ export async function commentOnAnswerFor(data: z.infer<typeof commentInput>) {
   return { comment, audio };
 }
 
+/** Ora's first clue for a new person, from their welcome answers and the summary they confirmed. */
+export async function firstClueFor(data: z.infer<typeof intakeInput>) {
+  const { userClient } = await import("./ora-memory.server");
+  await userClient(data.token);
+  const { firstClue } = await import("./ora-intake.server");
+  return { clue: await firstClue(data.answers) };
+}
+
 /** Link a conversation that just started to the signed-in user. */
 export async function recordConversationFor(data: z.infer<typeof conversationInput>) {
   const { userClient, ensureConversation } = await import("./ora-memory.server");

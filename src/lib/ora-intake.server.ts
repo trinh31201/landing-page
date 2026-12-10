@@ -37,6 +37,45 @@ export async function summarizeIntake(answers: string): Promise<string[]> {
   return response.parsed_output.points;
 }
 
+const FirstClue = z.object({
+  title: z.string(),
+  why: z.string(),
+  test: z.string(),
+});
+export type FirstClue = z.infer<typeof FirstClue>;
+
+const CLUE_SYSTEM = `You are Ora, a warm AI acne coach (not a doctor). You help people find what may be triggering their facial acne.
+A new person answered your welcome questions and confirmed your summary. Give them their first clue: the one possible trigger that best fits what they told you.
+
+title: the clue in a few words, starting with "It may be", for example "It may be linked to your cycle". About 8 words or fewer.
+why: 1 or 2 short sentences on what in their answers points to it. Use their details.
+test: one small, simple way to test it over the next week or two, in 1 or 2 short sentences. Something they can notice or change themselves.
+
+Rules:
+- It's a clue to test, not a diagnosis: say "may" or "might".
+- Only triggers and advice with real evidence for acne. No detoxes, cleanses or unproven treatments.
+- Never suggest prescription medicines, doses, supplements or brands, or starting, stopping or changing a medicine.
+- Talk to them: "you" and "your". Everyday words, warm and plain. No markdown.`;
+
+/** Ora's first clue for a new person, from their welcome answers and the summary they confirmed. */
+export async function firstClue(answers: string): Promise<FirstClue> {
+  if (!canMerge()) throw new Error("Clues aren't set up.");
+  const client = new Anthropic();
+  const response = await client.beta.messages.parse({
+    model: "claude-opus-5-5",
+    max_tokens: 4000,
+    output_config: { effort: "medium", format: betaZodOutputFormat(FirstClue) },
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system: CLUE_SYSTEM,
+    messages: [{ role: "user", content: `<answers>\n${answers}\n</answers>` }],
+  });
+  if (response.stop_reason === "refusal" || !response.parsed_output) {
+    throw new Error("The clue returned no result.");
+  }
+  return response.parsed_output;
+}
+
 const COMMENT_SYSTEM = `You are Ora, a warm AI acne coach (not a doctor), asking a new person a few welcome questions.
 They just answered one. Write one short, warm sentence reacting to what they said, before the next question.
 
