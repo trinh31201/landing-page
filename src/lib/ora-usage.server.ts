@@ -27,6 +27,19 @@ function admin() {
   );
 }
 
+/**
+ * Testers with no weekly limit: ORA_UNLIMITED_EMAILS on the server, comma-separated. It lives only
+ * in the server's settings, so no one can add themselves. Each conversation still has the agent's cap.
+ */
+function isUnlimited(email: string | null) {
+  if (!email) return false;
+  const list = (process.env.ORA_UNLIMITED_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return list.includes(email);
+}
+
 /** The week starts Monday 00:00 UTC. */
 export function weekStart(now = new Date()) {
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
@@ -87,9 +100,9 @@ export async function usage(token: string) {
  * recorded against the person. A conversation already going is never cut off.
  */
 export async function startConversation(token: string, mode: "chat" | "call") {
-  const { userId } = await userClient(token);
+  const { userId, email } = await userClient(token);
   const current = await usageForUser(userId);
-  if (current.used >= current.limit) return { allowed: false as const, usage: current };
+  if (current.used >= current.limit && !isUnlimited(email)) return { allowed: false as const, usage: current };
   const response = await fetch(`${TOKEN_API}?agent_id=${encodeURIComponent(ORA_AGENT_ID)}`, {
     headers: { "xi-api-key": serverEnv("ELEVENLABS_API_KEY") },
   });
