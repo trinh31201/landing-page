@@ -34,7 +34,9 @@ import {
   type Attachment,
 } from "@/lib/ora-files";
 import { loadMessages, saveMessage, type ChatMessage } from "@/lib/ora-messages";
-import { useSupabaseSession } from "@/lib/supabase";
+import { keepForSignIn, keptMessage, peekKeptAnswers, saveKeptIntake, takeKeptAnswers } from "@/lib/intake";
+import { SignedInClue } from "@/components/guest-intake";
+import { getSupabase, useSupabaseSession } from "@/lib/supabase";
 
 type Mode = "chat" | "call";
 
@@ -374,6 +376,21 @@ function Thread({
     addMessage("user", text);
     whenConnected(() => sendUserMessage(text));
   }
+
+  // Answers a guest gave to the welcome questions before signing in: mark them done on the account
+  // and save each answer, then send them once into the chat, so Ora answers here and saves them to
+  // memory. The chat message is only for an empty thread.
+  const sentKept = useRef(false);
+  useEffect(() => {
+    if (!ready || sentKept.current) return;
+    sentKept.current = true;
+    const kept = takeKeptAnswers();
+    if (!kept) return;
+    const supabase = getSupabase();
+    if (supabase) void saveKeptIntake(supabase, kept);
+    if (messages.length === 0) send(keptMessage(kept));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   // The "+" button: a photo or file, saved privately and handed to Ora to look at.
   async function sendFile(picked: File) {
@@ -728,6 +745,29 @@ function Stage() {
   );
 }
 
+/**
+ * A guest who just signed in from their clue card sees it again first, with "Yes, I think so" and
+ * "Not quite, let's talk". Either opens the chat, which sends their answers, clue and reply to Ora.
+ */
+function SignedIn() {
+  const [kept, setKept] = useState(() => {
+    const found = peekKeptAnswers();
+    return found?.clue && !found.reply ? found : null;
+  });
+  if (kept) {
+    return (
+      <SignedInClue
+        kept={kept}
+        onDone={(answered) => {
+          keepForSignIn(answered);
+          setKept(null);
+        }}
+      />
+    );
+  }
+  return <Stage />;
+}
+
 export default function CallScreen() {
   // Logged-in visitors get the ongoing thread with memory; everyone else the original page.
   // Logging in or out starts fresh: the open session ends and nothing from before stays on screen.
@@ -739,7 +779,7 @@ export default function CallScreen() {
       {!ready ? (
         <div className="flex-1" />
       ) : session ? (
-        <Stage key={account} />
+        <SignedIn key={account} />
       ) : (
         <GuestStage key={account} />
       )}

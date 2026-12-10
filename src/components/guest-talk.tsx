@@ -7,6 +7,7 @@ import {
   useConversationStatus,
 } from "@elevenlabs/react";
 import { Mic, MicOff, Phone, Square } from "lucide-react";
+import { GuestIntake } from "@/components/guest-intake";
 import { NEW_VISITOR_VARIABLES } from "@/lib/ora-memory";
 import {
   AGENT_ID,
@@ -20,7 +21,7 @@ import {
 // Ora's prompt and first message read these; visitors who aren't logged in have no memory.
 const GUEST_VARIABLES = { ...NEW_VISITOR_VARIABLES, recent_messages: "None." };
 
-type Mode = "idle" | "chat" | "call";
+type Mode = "intake" | "idle" | "chat" | "call";
 type ChatMessage = { id: number; from: "ora" | "user"; text: string };
 
 function formatTime(total: number) {
@@ -257,7 +258,8 @@ function ConversationView({
 
 /** The original Talk page, for visitors who aren't logged in. */
 export function GuestStage() {
-  const [mode, setMode] = useState<Mode>("idle");
+  // Guests get the welcome questions and their clue; chatting with Ora needs signing in.
+  const [mode, setMode] = useState<Mode>("intake");
   const [initialText, setInitialText] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [runId, setRunId] = useState(0);
@@ -310,10 +312,15 @@ export function GuestStage() {
     <ConversationProvider
       key={runId}
       textOnly={mode === "chat"}
+      // Guests have no memory, but Ora may still try to save (for example after the welcome answers).
+      // Without a handler the SDK errors and the chat drops, so answer it instead.
+      clientTools={{ update_memory: () => "Not saved: this visitor isn't signed in. Don't try to save again in this conversation." }}
       onMessage={handleIncoming}
       onError={() => setError("Something went wrong. Please try again.")}
     >
-      {mode === "idle" ? (
+      {mode === "intake" ? (
+        <GuestIntake />
+      ) : mode === "idle" ? (
         <StartView
           onCall={() => begin("call", null)}
           onChat={(text) => begin("chat", text)}
