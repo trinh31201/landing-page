@@ -152,7 +152,9 @@ export async function transcribeIntake(audio: string, type: string): Promise<str
   const form = new FormData();
   form.append("model_id", "scribe_v2");
   form.append("tag_audio_events", "false");
-  form.append("file", new Blob([Buffer.from(audio, "base64")], { type }), "recording.m4a");
+  // Name the file for its format: the app sends m4a, browsers usually webm (Chrome) or mp4 (Safari).
+  const extension = type.includes("webm") ? "webm" : type.includes("ogg") ? "ogg" : type.includes("wav") ? "wav" : "m4a";
+  form.append("file", new Blob([Buffer.from(audio, "base64")], { type }), `recording.${extension}`);
   const response = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
     method: "POST",
     headers: { "xi-api-key": key },
