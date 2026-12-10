@@ -9,8 +9,6 @@ import {
   recordConversationFor,
   saveMemoryFromOraFor,
   saveMemoryInput,
-  speakIntakeFor,
-  speechInput,
   summarizeIntakeFor,
   tokenInput,
 } from "@/lib/ora-memory";
@@ -22,8 +20,7 @@ import {
  *   POST /api/ora/record        { conversationId, mode }
  *   POST /api/ora/save-memory   { conversationId, mode, user_profile, analysis }
  *   POST /api/ora/intake-summary { answers } → { points }
- *   POST /api/ora/intake-comment { question, answer } → { comment }
- *   POST /api/ora/intake-speech { text } → { audio } (base64 MP3 in Ora's voice)
+ *   POST /api/ora/intake-comment { question, answer } → { comment, audio } (audio: base64 MP3 in Ora's voice, or null)
  */
 const ACTIONS = {
   memory: { input: tokenInput, run: loadMemoryFor },
@@ -31,7 +28,6 @@ const ACTIONS = {
   "save-memory": { input: saveMemoryInput, run: saveMemoryFromOraFor },
   "intake-summary": { input: intakeInput, run: summarizeIntakeFor },
   "intake-comment": { input: commentInput, run: commentOnAnswerFor },
-  "intake-speech": { input: speechInput, run: speakIntakeFor },
 } as const;
 
 function json(body: unknown, status = 200) {

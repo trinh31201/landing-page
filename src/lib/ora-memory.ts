@@ -56,24 +56,15 @@ export const commentInput = tokenInput.extend({
   answer: z.string().trim().min(1).max(4000),
 });
 
-/** Ora's one-sentence reaction to a welcome answer, shown before the next question. */
+/** Ora's one-sentence reaction to a welcome answer, with its voice, shown before the next question. */
 export async function commentOnAnswerFor(data: z.infer<typeof commentInput>) {
   const { userClient } = await import("./ora-memory.server");
   await userClient(data.token);
-  const { commentOnAnswer } = await import("./ora-intake.server");
-  return { comment: await commentOnAnswer(data.question, data.answer) };
-}
-
-export const speechInput = tokenInput.extend({
-  text: z.string().trim().min(1).max(600),
-});
-
-/** Ora's voice saying a welcome question, as base64 MP3. */
-export async function speakIntakeFor(data: z.infer<typeof speechInput>) {
-  const { userClient } = await import("./ora-memory.server");
-  await userClient(data.token);
-  const { speakIntake } = await import("./ora-intake.server");
-  return { audio: await speakIntake(data.text) };
+  const { commentOnAnswer, speakIntake } = await import("./ora-intake.server");
+  const comment = await commentOnAnswer(data.question, data.answer);
+  // Ora's voice for the reaction, in the same request. Without it, the app shows the text only.
+  const audio = await speakIntake(comment).catch(() => null);
+  return { comment, audio };
 }
 
 /** Link a conversation that just started to the signed-in user. */
