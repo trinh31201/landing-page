@@ -30,9 +30,8 @@ const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve,
  * (Ora's short reaction to each answer leads into the next question), "Here's what I heard", and
  * their first clue with other possible clues. There's no chat with Ora here: both answers on the
  * clue card sign them in with Google, and the answers and clue go to Ora in their new account.
- * "I'd rather just talk" calls onSkip.
  */
-export function GuestIntake({ onSkip }: { onSkip: () => void }) {
+export function GuestIntake() {
   const [step, setStep] = useState<Step>("start");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [picks, setPicks] = useState<Record<string, string[]>>({});
@@ -136,9 +135,6 @@ export function GuestIntake({ onSkip }: { onSkip: () => void }) {
         </div>
         <Footer>
           <Button onClick={() => setStep(0)}>Let’s go</Button>
-          <Button kind="soft" onClick={onSkip}>
-            I’d rather just talk
-          </Button>
         </Footer>
       </Screen>
     );

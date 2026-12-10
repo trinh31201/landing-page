@@ -258,7 +258,7 @@ function ConversationView({
 
 /** The original Talk page, for visitors who aren't logged in. */
 export function GuestStage() {
-  // New visitors start with the welcome questions; "I'd rather just talk" goes to the usual start.
+  // Guests get the welcome questions and their clue; chatting with Ora needs signing in.
   const [mode, setMode] = useState<Mode>("intake");
   const [initialText, setInitialText] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -319,7 +319,7 @@ export function GuestStage() {
       onError={() => setError("Something went wrong. Please try again.")}
     >
       {mode === "intake" ? (
-        <GuestIntake onSkip={() => setMode("idle")} />
+        <GuestIntake />
       ) : mode === "idle" ? (
         <StartView
           onCall={() => begin("call", null)}
