@@ -41,7 +41,6 @@ const FirstClue = z.object({
   title: z.string(),
   quote: z.string(),
   why: z.string(),
-  test: z.string(),
 });
 export type FirstClue = z.infer<typeof FirstClue>;
 
@@ -51,10 +50,9 @@ A new person answered your welcome questions and confirmed your summary. Give th
 title: the clue as a short sentence about them with "may", for example "Your breakouts may follow your cycle". About 8 words or fewer.
 quote: the person's own words that point most to the clue, copied exactly from one of their answers, about 20 words or fewer. Empty if nothing fits.
 why: 1 or 2 short sentences on what else in their answers points to it, ending with what it may point to, for example "Together, that may point to hormones."
-test: one short sentence: a small, simple way to test it themselves, starting with a verb, for example "Mark your period and your breakouts for one cycle, and we'll see if they line up."
 
 Rules:
-- It's a clue to test, not a diagnosis: say "may" or "might".
+- It's a clue, not a diagnosis: say "may" or "might". Don't suggest what to do yet; you'll work that out together if they agree.
 - Only triggers and advice with real evidence for acne. No detoxes, cleanses or unproven treatments.
 - Never suggest prescription medicines, doses, supplements or brands, or starting, stopping or changing a medicine.
 - Talk to them: "you" and "your". Everyday words, warm and plain. No markdown.`;
