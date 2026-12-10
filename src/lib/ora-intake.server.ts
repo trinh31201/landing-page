@@ -51,7 +51,7 @@ A new person answered your welcome questions and confirmed your summary. Give th
 title: the clue as a short sentence about them with "may", for example "Your breakouts may follow your cycle". About 8 words or fewer.
 quote: the person's own words that point most to the clue, copied exactly from one of their answers, about 20 words or fewer. Empty if nothing fits.
 why: 1 or 2 short sentences on what else in their answers points to it, ending with what it may point to, for example "Together, that may point to hormones."
-others: exactly 2 other possible triggers, less likely than the main clue but still based on something in their answers, most likely first. Each has a title in the same style and a why of one short sentence on what in their answers points to it. Don't repeat the main clue.
+others: exactly 2 other possible triggers, less likely than the main clue but still based on something in their answers, most likely first. Each has a short title in the same style, about 6 words or fewer, for example "Stress may make it worse", and a why of one short sentence on what in their answers points to it (shown if they tap it to look at it instead). Don't repeat the main clue.
 
 Rules:
 - It's a clue, not a diagnosis: say "may" or "might". Don't suggest what to do yet; you'll work that out together if they agree.
