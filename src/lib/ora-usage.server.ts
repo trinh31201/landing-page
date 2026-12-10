@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { fetchConversation, isFinal, ORA_AGENT_ID, userClient } from "./ora-memory.server";
+import { ElevenLabsError, fetchConversation, isFinal, ORA_AGENT_ID, userClient } from "./ora-memory.server";
 
 /**
  * Free plan: about an hour with Ora a week. Time is counted in replies (one per thing the person
@@ -43,9 +43,12 @@ async function countReplies(conversationId: string, startedAt: string): Promise<
     return (conversation.transcript ?? []).filter(
       (line) => line.role === "user" && (line.message ?? "").trim(),
     ).length;
-  } catch {
-    // Not found: the app got a token but never started talking.
-    return age > 15 * 60 * 1000 ? 0 : null;
+  } catch (problem) {
+    // Not found: they got a token but never started talking. Any other error (network, rate
+    // limit, outage) leaves it uncounted, to try again next time, so it's never saved as 0 by mistake.
+    // If it still can't be read after a day, it counts like a typical conversation, never as free.
+    if (problem instanceof ElevenLabsError && problem.status === 404) return age > 15 * 60 * 1000 ? 0 : null;
+    return age > 24 * 60 * 60 * 1000 ? UNCOUNTED_REPLIES : null;
   }
 }
 

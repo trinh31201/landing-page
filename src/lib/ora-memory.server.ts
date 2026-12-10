@@ -60,11 +60,19 @@ type ElevenLabsConversation = {
   } | null;
 };
 
+/** ElevenLabs answered with an error; `status` 404 means there's no such conversation. */
+export class ElevenLabsError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export async function fetchConversation(conversationId: string): Promise<ElevenLabsConversation> {
   const response = await fetch(`${ELEVENLABS_API}/${encodeURIComponent(conversationId)}`, {
     headers: { "xi-api-key": serverEnv("ELEVENLABS_API_KEY") },
   });
-  if (!response.ok) throw new Error(`ElevenLabs returned ${response.status} for the conversation.`);
+  if (!response.ok)
+    throw new ElevenLabsError(`ElevenLabs returned ${response.status} for the conversation.`, response.status);
   return (await response.json()) as ElevenLabsConversation;
 }
 

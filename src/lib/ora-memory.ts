@@ -47,6 +47,11 @@ export async function startConversationFor(data: z.infer<typeof startInput>) {
   return startConversation(data.token, data.mode);
 }
 
+/** For the website: start a conversation if there's free time left this week. */
+export const startConversation = createServerFn({ method: "POST" })
+  .inputValidator(startInput)
+  .handler(({ data }) => startConversationFor(data));
+
 /** Free plan: this week's usage. */
 export async function usageFor(data: z.infer<typeof tokenInput>) {
   const { usage } = await import("./ora-usage.server");
