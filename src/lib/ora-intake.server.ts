@@ -140,3 +140,21 @@ export async function speakIntake(text: string): Promise<string> {
   if (!response.ok) throw new Error(`Text to speech failed (${response.status}).`);
   return Buffer.from(await response.arrayBuffer()).toString("base64");
 }
+
+/** What the person said in a short recording (base64 audio), using ElevenLabs speech to text. */
+export async function transcribeIntake(audio: string, type: string): Promise<string> {
+  const key = env("ELEVENLABS_API_KEY");
+  if (!key) throw new Error("ELEVENLABS_API_KEY is not set on the server.");
+  const form = new FormData();
+  form.append("model_id", "scribe_v2");
+  form.append("tag_audio_events", "false");
+  form.append("file", new Blob([Buffer.from(audio, "base64")], { type }), "recording.m4a");
+  const response = await fetch("https://api.elevenlabs.io/v1/speech-to-text", {
+    method: "POST",
+    headers: { "xi-api-key": key },
+    body: form,
+  });
+  if (!response.ok) throw new Error(`Speech to text failed (${response.status}).`);
+  const data = (await response.json()) as { text?: string };
+  return (data.text ?? "").trim();
+}
