@@ -39,6 +39,20 @@ export const saveMemoryInput = conversationInput.extend({
   analysis: z.string().trim().min(1).max(12000),
 });
 
+export const startInput = tokenInput.extend({ mode: z.enum(["chat", "call"]) });
+
+/** Free plan: a token to start talking, if there's time left this week. */
+export async function startConversationFor(data: z.infer<typeof startInput>) {
+  const { startConversation } = await import("./ora-usage.server");
+  return startConversation(data.token, data.mode);
+}
+
+/** Free plan: this week's usage. */
+export async function usageFor(data: z.infer<typeof tokenInput>) {
+  const { usage } = await import("./ora-usage.server");
+  return usage(data.token);
+}
+
 export const intakeInput = tokenInput.extend({
   answers: z.string().trim().min(1).max(8000),
 });

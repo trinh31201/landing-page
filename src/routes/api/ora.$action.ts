@@ -10,10 +10,13 @@ import {
   recordConversationFor,
   saveMemoryFromOraFor,
   saveMemoryInput,
+  startConversationFor,
+  startInput,
   transcribeInput,
   transcribeIntakeFor,
   summarizeIntakeFor,
   tokenInput,
+  usageFor,
 } from "@/lib/ora-memory";
 
 /**
@@ -26,6 +29,8 @@ import {
  *   POST /api/ora/intake-clue { answers } → { clue: { title, quote, why, others } }
  *   POST /api/ora/intake-transcribe { audio, type } → { text } (audio: base64)
  *   POST /api/ora/intake-comment { question, answer } → { comment, audio } (audio: base64 MP3 in Ora's voice, or null)
+ *   POST /api/ora/start         { mode } → { allowed, conversationToken?, usage } (free plan: 1 hour a week)
+ *   POST /api/ora/usage         → { usage: { used, limit, percent, resetsAt } }
  */
 const ACTIONS = {
   memory: { input: tokenInput, run: loadMemoryFor },
@@ -35,6 +40,8 @@ const ACTIONS = {
   "intake-comment": { input: commentInput, run: commentOnAnswerFor },
   "intake-clue": { input: intakeInput, run: firstClueFor },
   "intake-transcribe": { input: transcribeInput, run: transcribeIntakeFor },
+  start: { input: startInput, run: startConversationFor },
+  usage: { input: tokenInput, run: usageFor },
 } as const;
 
 function json(body: unknown, status = 200) {
