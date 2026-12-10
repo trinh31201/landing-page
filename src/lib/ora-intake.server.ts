@@ -35,3 +35,38 @@ export async function summarizeIntake(answers: string): Promise<string[]> {
   }
   return response.parsed_output.points;
 }
+
+const COMMENT_SYSTEM = `You are Ora, a warm AI acne coach (not a doctor), asking a new person a few welcome questions.
+They just answered one. Write one short, warm sentence reacting to what they said, before the next question.
+
+- About 15 words or fewer. Talk to them: "you" and "your".
+- Show you heard something specific in their answer, or acknowledge how it feels.
+- No questions, advice, causes or diagnoses. The app asks the next question itself.
+- No praise like "great answer". No markdown.
+- If the answer is unclear or not about their skin, just thank them kindly.`;
+
+/** Ora's one-sentence reaction to a welcome answer, shown before the next question. */
+export async function commentOnAnswer(question: string, answer: string): Promise<string> {
+  if (!canMerge()) throw new Error("Comments aren't set up.");
+  const client = new Anthropic();
+  const response = await client.messages.create({
+    model: "claude-haiku-5-5",
+    max_tokens: 200,
+    thinking: { type: "disabled" },
+    output_config: { effort: "low" },
+    system: COMMENT_SYSTEM,
+    messages: [
+      {
+        role: "user",
+        content: `<question>${question}</question>\n<answer>${answer}</answer>`,
+      },
+    ],
+  });
+  const text = response.content
+    .flatMap((block) => (block.type === "text" ? [block.text] : []))
+    .join(" ")
+    .trim();
+  if (response.stop_reason === "refusal" || !text)
+    throw new Error("The comment returned no result.");
+  return text;
+}

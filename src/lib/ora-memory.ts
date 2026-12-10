@@ -51,6 +51,19 @@ export async function summarizeIntakeFor(data: z.infer<typeof intakeInput>) {
   return { points: await summarizeIntake(data.answers) };
 }
 
+export const commentInput = tokenInput.extend({
+  question: z.string().trim().min(1).max(500),
+  answer: z.string().trim().min(1).max(4000),
+});
+
+/** Ora's one-sentence reaction to a welcome answer, shown before the next question. */
+export async function commentOnAnswerFor(data: z.infer<typeof commentInput>) {
+  const { userClient } = await import("./ora-memory.server");
+  await userClient(data.token);
+  const { commentOnAnswer } = await import("./ora-intake.server");
+  return { comment: await commentOnAnswer(data.question, data.answer) };
+}
+
 /** Link a conversation that just started to the signed-in user. */
 export async function recordConversationFor(data: z.infer<typeof conversationInput>) {
   const { userClient, ensureConversation } = await import("./ora-memory.server");

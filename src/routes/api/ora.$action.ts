@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { z } from "zod";
 import {
+  commentInput,
+  commentOnAnswerFor,
   conversationInput,
   intakeInput,
   loadMemoryFor,
@@ -18,12 +20,14 @@ import {
  *   POST /api/ora/record        { conversationId, mode }
  *   POST /api/ora/save-memory   { conversationId, mode, user_profile, analysis }
  *   POST /api/ora/intake-summary { answers } → { points }
+ *   POST /api/ora/intake-comment { question, answer } → { comment }
  */
 const ACTIONS = {
   memory: { input: tokenInput, run: loadMemoryFor },
   record: { input: conversationInput, run: recordConversationFor },
   "save-memory": { input: saveMemoryInput, run: saveMemoryFromOraFor },
   "intake-summary": { input: intakeInput, run: summarizeIntakeFor },
+  "intake-comment": { input: commentInput, run: commentOnAnswerFor },
 } as const;
 
 function json(body: unknown, status = 200) {
