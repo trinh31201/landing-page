@@ -2,10 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 import { ElevenLabsError, fetchConversation, isFinal, ORA_AGENT_ID, userClient } from "./ora-memory.server";
 
 /**
- * Free plan: about an hour with Ora a week. Time is counted in replies (one per thing the person
+ * Free plan: about 30 minutes with Ora a week. Time is counted in replies (one per thing the person
  * says), not by the clock, so pauses never use it up. A back-and-forth is about 30 seconds.
  */
-export const FREE_REPLIES_PER_WEEK = 120;
+export const FREE_REPLIES_PER_WEEK = 60;
 /** A conversation that never finished cleanly counts as this many replies. */
 const UNCOUNTED_REPLIES = 20;
 const TOKEN_API = "https://api.elevenlabs.io/v1/convai/conversation/token";

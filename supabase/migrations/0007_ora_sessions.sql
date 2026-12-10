@@ -1,4 +1,4 @@
--- Free plan: about 1 hour with Ora a week, counted in replies (back-and-forths), not by the clock.
+-- Free plan: about 30 minutes with Ora a week, counted in replies (back-and-forths), not by the clock.
 -- One row per conversation the server allowed. Only the server writes here (with the service
 -- role key), so people can read their own usage but can't change it.
 -- Run once in the Supabase SQL editor (safe to re-run).

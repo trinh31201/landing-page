@@ -44,9 +44,9 @@ type Mode = "chat" | "call";
 /** Session limit for logged-in users. Needs the "max duration" override allowed on the agent. */
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-/** Shown when this week's free hour is used up. A conversation already going is never cut off. */
+/** Shown when this week's free 30 minutes are used up. A conversation already going is never cut off. */
 function limitMessage(resetsAt: string) {
-  return `You’ve used your free hour with Ora this week. Your chats are saved, and you can talk again on ${WEEKDAYS[new Date(resetsAt).getDay()]}.`;
+  return `You’ve used your free 30 minutes with Ora this week. Your chats are saved, and you can talk again on ${WEEKDAYS[new Date(resetsAt).getDay()]}.`;
 }
 
 /** Messages from the same sender within this gap share one timestamp, as in most chat apps. */
