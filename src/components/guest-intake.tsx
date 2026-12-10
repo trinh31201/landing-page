@@ -28,8 +28,8 @@ const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve,
 /**
  * "Let's get to know your skin" for guests, the same as the mobile app: an intro card, 6 questions
  * (Ora's short reaction to each answer leads into the next question), "Here's what I heard", and
- * their first clue with other possible clues. There's no chat with Ora here: both answers on the
- * clue card sign them in with Google, and the answers and clue go to Ora in their new account.
+ * their first clue with other possible clues. There's no chat with Ora here: the clue card asks them
+ * to sign in with Google, and the answers and clue go to Ora in their new account.
  */
 export function GuestIntake() {
   const [step, setStep] = useState<Step>("start");
@@ -98,10 +98,10 @@ export function GuestIntake() {
     }
   }
 
-  async function saveAndSignIn(reply: string) {
+  async function saveAndSignIn() {
     if (!clue) return;
     setError(null);
-    keepForSignIn(intakeMessage(answers, picks, { fixes, confirmed: points ?? undefined, clue, picked, reply }));
+    keepForSignIn(intakeMessage(answers, picks, { fixes, confirmed: points ?? undefined, clue, picked }));
     const supabase = getSupabase();
     const result = await supabase?.auth.signInWithOAuth({
       provider: "google",
@@ -307,14 +307,10 @@ export function GuestIntake() {
           </div>
         </div>
         <Footer>
-          <p className="mb-1 text-center text-lg font-semibold text-[#163049]">Does that sound right to you?</p>
-          <Button onClick={() => void saveAndSignIn("Yes, I think so. Let’s find what to do about it.")}>
-            Yes, I think so
-          </Button>
-          <Button kind="soft" onClick={() => void saveAndSignIn("Not quite, let’s talk about it.")}>
-            Not quite, let’s talk
-          </Button>
-          <p className="text-center text-sm text-[#5B7189]">You’ll sign in with Google to save your clue and keep going with Ora.</p>
+          <p className="mb-1 text-center text-base leading-relaxed text-[#3E5873]">
+            Sign in to save your clue and talk it through with Ora.
+          </p>
+          <Button onClick={() => void saveAndSignIn()}>Sign in with Google to continue</Button>
           {error ? (
             <p role="alert" className="text-center text-sm font-medium text-[#163049]">
               {error}
