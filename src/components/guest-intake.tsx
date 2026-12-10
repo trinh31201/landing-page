@@ -221,6 +221,18 @@ export function GuestIntake() {
           >
             Let’s go
           </Button>
+          {/* New tab, so this page stays open. */}
+          <p className="text-center text-xs leading-relaxed text-[#5B7189]">
+            By continuing, you agree to Ora’s{" "}
+            <a href="/terms" target="_blank" rel="noopener" className="underline underline-offset-4">
+              Terms
+            </a>{" "}
+            and{" "}
+            <a href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-4">
+              Privacy Policy
+            </a>
+            .
+          </p>
         </Footer>
       </Screen>
     );
@@ -360,18 +372,6 @@ export function GuestIntake() {
           This is just a first guess. Let’s check together if it’s right for you.
         </p>
         <Button onClick={() => void saveAndSignIn()}>Sign in with Google</Button>
-        {/* New tab, so the questions and clue stay on this page. */}
-        <p className="text-center text-xs leading-relaxed text-[#5B7189]">
-          By continuing, you agree to Ora’s{" "}
-          <a href="/terms" target="_blank" rel="noopener" className="underline underline-offset-4">
-            Terms
-          </a>{" "}
-          and{" "}
-          <a href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-4">
-            Privacy Policy
-          </a>
-          .
-        </p>
         {error ? (
           <p role="alert" className="text-center text-sm font-medium text-[#163049]">
             {error}
