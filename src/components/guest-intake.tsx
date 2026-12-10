@@ -308,7 +308,7 @@ export function GuestIntake() {
         </div>
         <Footer>
           <p className="mb-1 text-center text-base leading-relaxed text-[#3E5873]">
-            Sign in to save your clue and talk it through with Ora.
+            This is just a first guess. Let’s check together if it’s right for you.
           </p>
           <Button onClick={() => void saveAndSignIn()}>Sign in with Google to continue</Button>
           {error ? (
