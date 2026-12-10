@@ -100,15 +100,47 @@ function CluePhone() {
   );
 }
 
-function MemoryPhone() {
+function HomePhone() {
+  const steps = [
+    { text: "Gentle cleanser", done: true },
+    { text: "Spot treatment", done: false },
+    { text: "Moisturizer", done: true },
+  ];
   return (
-    <Phone label="Example: Ora remembers you">
-      <p className="text-center text-[11px] font-semibold text-[#5B7189]">2 weeks later</p>
-      <OraSays>Welcome back, Trinh. Last time we were testing whether short sleep sets off your breakouts.</OraSays>
-      <OraSays>How did your skin do during the busy week?</OraSays>
-      <Me>Better! I went to bed earlier most nights.</Me>
-      <OraSays>That’s a good sign. Your chin stayed clearer than after the last deadline. Let’s keep watching for one more week.</OraSays>
-      <Composer />
+    <Phone label="Example: your Home screen in Ora">
+      <p className="text-[11px] font-semibold text-[#5B7189]">Saturday, Dec 5</p>
+      <p className="font-display text-[22px] font-semibold">Hi, Trinh</p>
+      <div className="rounded-[18px] bg-[#F3F8FD] px-3.5 py-3">
+        <p className="mb-1.5 text-[12px] font-bold text-[#3E5873]">Night routine · 2 of 3</p>
+        {steps.map((step) => (
+          <div key={step.text} className="flex items-center gap-2.5 py-1">
+            <span
+              className={`size-5 shrink-0 rounded-full ${step.done ? "bg-[#2D6DAE]" : "border-[2.5px] border-[#2D6DAE] bg-white"}`}
+            />
+            <span className={step.done ? "text-[#5B7189] line-through" : ""}>{step.text}</span>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <div className="flex-1 rounded-2xl bg-[#F3F8FD] px-3 py-2.5">
+          <p className="text-[11px] font-semibold text-[#5B7189]">Skin today</p>
+          <p className="font-display text-xl font-semibold">3/5</p>
+        </div>
+        <div className="flex-1 rounded-2xl bg-[#F3F8FD] px-3 py-2.5">
+          <p className="text-[11px] font-semibold text-[#5B7189]">Streak</p>
+          <p className="font-display text-xl font-semibold">6 days</p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#EAF3FC] px-3 py-2.5">
+        <span className="flex h-10 w-9 flex-col items-center justify-center rounded-[10px] bg-[#EAF3FC] leading-tight">
+          <span className="text-[9px] font-bold text-[#2D6DAE]">DEC</span>
+          <span className="font-display text-base font-semibold">10</span>
+        </span>
+        <span>
+          <span className="block text-[13px] font-bold">Dermatologist</span>
+          <span className="block text-[12px] text-[#3E5873]">Thu · 3:30 PM</span>
+        </span>
+      </div>
     </Phone>
   );
 }
@@ -149,8 +181,8 @@ const FEATURES = [
     id: "memory",
     eyebrow: "Ora remembers you",
     title: "Your coach knows your whole story.",
-    body: "Sign in and Ora learns about your acne over time: what you’ve tried, what helps, and what you’re testing. You never have to start over.",
-    phone: <MemoryPhone />,
+    body: "Sign in and Ora learns about your acne over time: your routine, what you’ve tried, and what helps. You never have to start over.",
+    phone: <HomePhone />,
   },
   {
     id: "privacy",
