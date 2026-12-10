@@ -310,7 +310,7 @@ export function GuestIntake() {
           <p className="mb-1 text-center text-base leading-relaxed text-[#3E5873]">
             This is just a first guess. Let’s check together if it’s right for you.
           </p>
-          <Button onClick={() => void saveAndSignIn()}>Sign in with Google to continue</Button>
+          <Button onClick={() => void saveAndSignIn()}>Sign in with Google</Button>
           {error ? (
             <p role="alert" className="text-center text-sm font-medium text-[#163049]">
               {error}
