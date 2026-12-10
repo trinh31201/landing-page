@@ -307,7 +307,7 @@ export function GuestIntake() {
           </div>
         </div>
         <Footer>
-          <p className="mb-1 text-center text-base leading-relaxed text-[#3E5873]">
+          <p className="mb-1 text-center font-display text-xl font-semibold leading-snug text-[#163049]">
             This is just a first guess. Let’s check together if it’s right for you.
           </p>
           <Button onClick={() => void saveAndSignIn()}>Sign in with Google</Button>
