@@ -1,11 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { z } from "zod";
 import {
+  commentInput,
+  commentOnAnswerFor,
   conversationInput,
+  firstClueFor,
+  intakeInput,
   loadMemoryFor,
   recordConversationFor,
   saveMemoryFromOraFor,
   saveMemoryInput,
+  transcribeInput,
+  transcribeIntakeFor,
+  summarizeIntakeFor,
   tokenInput,
 } from "@/lib/ora-memory";
 
@@ -15,11 +22,19 @@ import {
  *   POST /api/ora/memory        → { conversations, variables }
  *   POST /api/ora/record        { conversationId, mode }
  *   POST /api/ora/save-memory   { conversationId, mode, user_profile, analysis }
+ *   POST /api/ora/intake-summary { answers } → { points }
+ *   POST /api/ora/intake-clue { answers } → { clue: { title, quote, why, others } }
+ *   POST /api/ora/intake-transcribe { audio, type } → { text } (audio: base64)
+ *   POST /api/ora/intake-comment { question, answer } → { comment, audio } (audio: base64 MP3 in Ora's voice, or null)
  */
 const ACTIONS = {
   memory: { input: tokenInput, run: loadMemoryFor },
   record: { input: conversationInput, run: recordConversationFor },
   "save-memory": { input: saveMemoryInput, run: saveMemoryFromOraFor },
+  "intake-summary": { input: intakeInput, run: summarizeIntakeFor },
+  "intake-comment": { input: commentInput, run: commentOnAnswerFor },
+  "intake-clue": { input: intakeInput, run: firstClueFor },
+  "intake-transcribe": { input: transcribeInput, run: transcribeIntakeFor },
 } as const;
 
 function json(body: unknown, status = 200) {
@@ -49,6 +64,7 @@ async function handle(request: Request, action: string) {
     const run = entry.run as (data: z.infer<typeof entry.input>) => Promise<unknown>;
     return json(await run(parsed.data));
   } catch (error) {
+    console.error(`/api/ora/${action} failed:`, error);
     const message = error instanceof Error ? error.message : "Something went wrong.";
     const unauthorized = message === "Not signed in.";
     return json(

@@ -39,6 +39,56 @@ export const saveMemoryInput = conversationInput.extend({
   analysis: z.string().trim().min(1).max(12000),
 });
 
+export const intakeInput = tokenInput.extend({
+  answers: z.string().trim().min(1).max(8000),
+});
+
+/** Ora's short "Here's what I heard" points for a new person's welcome answers. */
+export async function summarizeIntakeFor(data: z.infer<typeof intakeInput>) {
+  const { userClient } = await import("./ora-memory.server");
+  await userClient(data.token);
+  const { summarizeIntake } = await import("./ora-intake.server");
+  return { points: await summarizeIntake(data.answers) };
+}
+
+export const commentInput = tokenInput.extend({
+  question: z.string().trim().min(1).max(500),
+  answer: z.string().trim().min(1).max(4000),
+});
+
+/** Ora's one-sentence reaction to a welcome answer, with its voice, shown before the next question. */
+export async function commentOnAnswerFor(data: z.infer<typeof commentInput>) {
+  const { userClient } = await import("./ora-memory.server");
+  await userClient(data.token);
+  const { commentOnAnswer, speakIntake } = await import("./ora-intake.server");
+  const comment = await commentOnAnswer(data.question, data.answer);
+  // Ora's voice for the reaction, in the same request. Without it, the app shows the text only.
+  const audio = await speakIntake(comment).catch(() => null);
+  return { comment, audio };
+}
+
+/** Ora's first clue for a new person, from their welcome answers and the summary they confirmed. */
+export async function firstClueFor(data: z.infer<typeof intakeInput>) {
+  const { userClient } = await import("./ora-memory.server");
+  await userClient(data.token);
+  const { firstClue } = await import("./ora-intake.server");
+  return { clue: await firstClue(data.answers) };
+}
+
+export const transcribeInput = tokenInput.extend({
+  // Under Vercel's 4.5 MB request limit: about 3 minutes of speech at the app's quality.
+  audio: z.string().min(1).max(4_000_000),
+  type: z.string().regex(/^audio\/[\w.+-]+$/),
+});
+
+/** What the person said in a short recording, as text. */
+export async function transcribeIntakeFor(data: z.infer<typeof transcribeInput>) {
+  const { userClient } = await import("./ora-memory.server");
+  await userClient(data.token);
+  const { transcribeIntake } = await import("./ora-intake.server");
+  return { text: await transcribeIntake(data.audio, data.type) };
+}
+
 /** Link a conversation that just started to the signed-in user. */
 export async function recordConversationFor(data: z.infer<typeof conversationInput>) {
   const { userClient, ensureConversation } = await import("./ora-memory.server");
