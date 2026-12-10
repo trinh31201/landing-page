@@ -64,6 +64,18 @@ export async function commentOnAnswerFor(data: z.infer<typeof commentInput>) {
   return { comment: await commentOnAnswer(data.question, data.answer) };
 }
 
+export const speechInput = tokenInput.extend({
+  text: z.string().trim().min(1).max(600),
+});
+
+/** Ora's voice saying a welcome question, as base64 MP3. */
+export async function speakIntakeFor(data: z.infer<typeof speechInput>) {
+  const { userClient } = await import("./ora-memory.server");
+  await userClient(data.token);
+  const { speakIntake } = await import("./ora-intake.server");
+  return { audio: await speakIntake(data.text) };
+}
+
 /** Link a conversation that just started to the signed-in user. */
 export async function recordConversationFor(data: z.infer<typeof conversationInput>) {
   const { userClient, ensureConversation } = await import("./ora-memory.server");

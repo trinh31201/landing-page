@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { env } from "./env.server";
 import { canMerge } from "./ora-merge.server";
 
 const IntakeSummary = z.object({
@@ -69,4 +70,28 @@ export async function commentOnAnswer(question: string, answer: string): Promise
   if (response.stop_reason === "refusal" || !text)
     throw new Error("The comment returned no result.");
   return text;
+}
+
+/** Ora's voice and settings, the same as the ElevenLabs agent uses. */
+const ORA_VOICE_ID = "l4Coq6695JDX9xtLqXDE";
+const ORA_VOICE_MODEL = "eleven_v4_turbo";
+
+/** Ora's voice saying a welcome question (and its reaction to the last answer), as base64 MP3. */
+export async function speakIntake(text: string): Promise<string> {
+  const key = env("ELEVENLABS_API_KEY");
+  if (!key) throw new Error("ELEVENLABS_API_KEY is not set on the server.");
+  const response = await fetch(
+    `https://api.elevenlabs.io/v1/text-to-speech/${ORA_VOICE_ID}?output_format=mp3_44100_64`,
+    {
+      method: "POST",
+      headers: { "xi-api-key": key, "content-type": "application/json" },
+      body: JSON.stringify({
+        text,
+        model_id: ORA_VOICE_MODEL,
+        voice_settings: { stability: 0.7, similarity_boost: 0.75, speed: 1 },
+      }),
+    },
+  );
+  if (!response.ok) throw new Error(`Text to speech failed (${response.status}).`);
+  return Buffer.from(await response.arrayBuffer()).toString("base64");
 }
