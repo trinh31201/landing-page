@@ -34,8 +34,8 @@ import {
   type Attachment,
 } from "@/lib/ora-files";
 import { loadMessages, saveMessage, type ChatMessage } from "@/lib/ora-messages";
-import { takeKeptAnswers } from "@/lib/intake";
-import { useSupabaseSession } from "@/lib/supabase";
+import { saveKeptIntake, takeKeptAnswers } from "@/lib/intake";
+import { getSupabase, useSupabaseSession } from "@/lib/supabase";
 
 type Mode = "chat" | "call";
 
@@ -376,14 +376,18 @@ function Thread({
     whenConnected(() => sendUserMessage(text));
   }
 
-  // Answers a guest gave to the welcome questions before signing in: send them once into the new
-  // account, so Ora answers again here and saves them to memory. Only for an empty thread.
+  // Answers a guest gave to the welcome questions before signing in: mark them done on the account
+  // and save each answer, then send them once into the chat, so Ora answers here and saves them to
+  // memory. The chat message is only for an empty thread.
   const sentKept = useRef(false);
   useEffect(() => {
     if (!ready || sentKept.current) return;
     sentKept.current = true;
     const kept = takeKeptAnswers();
-    if (kept && messages.length === 0) send(kept);
+    if (!kept) return;
+    const supabase = getSupabase();
+    if (supabase) void saveKeptIntake(supabase, kept);
+    if (messages.length === 0) send(kept.message);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 

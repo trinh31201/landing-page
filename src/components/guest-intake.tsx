@@ -6,6 +6,7 @@ import {
   INTAKE_QUESTIONS,
   intakeMessage,
   keepForSignIn,
+  keptAnswers,
   type FirstClue,
   type IntakeQuestion,
 } from "@/lib/intake";
@@ -101,7 +102,10 @@ export function GuestIntake() {
   async function saveAndSignIn() {
     if (!clue) return;
     setError(null);
-    keepForSignIn(intakeMessage(answers, picks, { fixes, confirmed: points ?? undefined, clue, picked }));
+    keepForSignIn({
+      message: intakeMessage(answers, picks, { fixes, confirmed: points ?? undefined, clue, picked }),
+      answers: keptAnswers(answers, picks, fixes),
+    });
     const supabase = getSupabase();
     const result = await supabase?.auth.signInWithOAuth({
       provider: "google",

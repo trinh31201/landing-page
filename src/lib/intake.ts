@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 /**
  * Welcome questions for guests on the Talk page: the same set, order and wording as the mobile app.
  * Guests don't chat with Ora here: they get Ora's reactions, "Here's what I heard" and their first
@@ -113,26 +115,66 @@ export function intakeMessage(
   return [INTAKE_MESSAGE_START, "", ...lines, ...fixed, ...check, ...shown, ...answer].join("\n");
 }
 
+/** One saved answer, the same shape the app saves to ora_intake_answers. */
+export type KeptAnswer = { question_id: string; question: string; answer: string; picks: string[] };
+
+/** What a guest did before signing in: the message for Ora, and each answer to save on the account. */
+export type KeptIntake = { message: string; answers: KeptAnswer[] };
+
+/** Each question's answer, then each correction (fix_1, fix_2…), ready to save. */
+export function keptAnswers(answers: Record<string, string>, picks: Record<string, string[]>, fixes: string[] = []) {
+  const rows: KeptAnswer[] = INTAKE_QUESTIONS.filter((q) => answerText(picks[q.id], answers[q.id])).map((q) => ({
+    question_id: q.id,
+    question: q.question,
+    answer: answers[q.id]?.trim() ?? "",
+    picks: picks[q.id] ?? [],
+  }));
+  fixes.forEach((fix, i) =>
+    rows.push({ question_id: `fix_${i + 1}`, question: "What’s not quite right?", answer: fix, picks: [] }),
+  );
+  return rows;
+}
+
 /**
  * A guest's answers and clue, kept in this tab until they sign in, so they move into the new account.
  * sessionStorage survives the Google sign-in redirect in the same tab, and nothing else.
  */
 const PENDING_KEY = "ora-pending-intake";
 
-export function keepForSignIn(text: string) {
+export function keepForSignIn(kept: KeptIntake) {
   try {
-    sessionStorage.setItem(PENDING_KEY, text);
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(kept));
   } catch {
     // Private mode: the answers just won't carry over.
   }
 }
 
-export function takeKeptAnswers() {
+export function takeKeptAnswers(): KeptIntake | null {
   try {
     const text = sessionStorage.getItem(PENDING_KEY);
     sessionStorage.removeItem(PENDING_KEY);
-    return text;
+    if (!text) return null;
+    const kept = JSON.parse(text) as Partial<KeptIntake>;
+    return typeof kept.message === "string" ? { message: kept.message, answers: kept.answers ?? [] } : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * After a guest signs in: mark the welcome questions as done on the account (the same mark the app
+ * uses, so the app won't ask again) and save each answer to ora_intake_answers. Errors are logged,
+ * not shown: the answers still go to Ora in the chat.
+ */
+export async function saveKeptIntake(supabase: SupabaseClient, kept: KeptIntake) {
+  const marked = await supabase.auth.updateUser({
+    data: { ora_intake_at: new Date().toISOString(), ora_intake_skipped: false },
+  });
+  if (marked.error) console.warn("Couldn’t mark the welcome questions as done:", marked.error.message);
+  if (!kept.answers.length) return;
+  const updated_at = new Date().toISOString();
+  const { error } = await supabase
+    .from("ora_intake_answers")
+    .upsert(kept.answers.map((row) => ({ ...row, updated_at })), { onConflict: "user_id,question_id" });
+  if (error) console.warn("Couldn’t save the welcome answers:", error.message);
 }
