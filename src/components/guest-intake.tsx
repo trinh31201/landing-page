@@ -6,9 +6,9 @@ import {
   INTAKE_QUESTIONS,
   intakeMessage,
   keepForSignIn,
-  keptAnswers,
   type FirstClue,
   type IntakeQuestion,
+  type KeptIntake,
 } from "@/lib/intake";
 import { getSupabase } from "@/lib/supabase";
 
@@ -102,10 +102,7 @@ export function GuestIntake() {
   async function saveAndSignIn() {
     if (!clue) return;
     setError(null);
-    keepForSignIn({
-      message: intakeMessage(answers, picks, { fixes, confirmed: points ?? undefined, clue, picked }),
-      answers: keptAnswers(answers, picks, fixes),
-    });
+    keepForSignIn({ answers, picks, fixes, confirmed: points ?? undefined, clue, picked });
     const supabase = getSupabase();
     const result = await supabase?.auth.signInWithOAuth({
       provider: "google",
@@ -264,64 +261,25 @@ export function GuestIntake() {
 
   if (step === "clue") {
     if (!clue) return null;
-    // Tapping another possible clue swaps it with the main one, so they can look at it instead.
-    const lookAt = (i: number) => {
-      const other = clue.others?.[i];
-      if (!other) return;
-      const others = [...(clue.others ?? [])];
-      others[i] = { title: clue.title, why: clue.why, quote: clue.quote };
-      setClue({ title: other.title, why: other.why, quote: other.quote ?? "", others });
-      setPicked(true);
-    };
     return (
-      <Screen>
-        <TopBar onBack={() => setStep("check")} progress={<Segments full={3} />} label="Your first clue" />
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <p className="mt-6 text-lg text-[#3E5873]">Thank you. Here’s what stands out to me.</p>
-          <div className="mt-4 rounded-[1.75rem] bg-[#2D6DAE] p-6 text-white">
-            <p className="flex items-center gap-1.5 text-[13px] font-bold tracking-wider text-[#D6E7F7]">
-              <Lightbulb className="size-3.5" aria-hidden="true" />
-              YOUR FIRST CLUE
-            </p>
-            <h1 className="mt-2 font-display text-[1.7rem] font-bold leading-tight">{clue.title}</h1>
-            {clue.quote ? (
-              <p className="mt-4 rounded-xl border-l-[3px] border-[#D6E7F7] bg-white/15 px-4 py-3 font-medium leading-relaxed">
-                “{clue.quote}”
-              </p>
-            ) : null}
-            <p className="mt-4 leading-relaxed">{clue.why}</p>
-            {clue.others?.length ? (
-              <div className="mt-5 border-t border-white/25 pt-4">
-                <p className="text-[13px] font-bold tracking-wider text-[#D6E7F7]">ALSO POSSIBLE</p>
-                {clue.others.map((other, i) => (
-                  <button
-                    key={other.title}
-                    type="button"
-                    onClick={() => lookAt(i)}
-                    aria-label={`${other.title}. Look at this clue instead.`}
-                    className="mt-2 flex min-h-12 w-full items-center gap-2.5 rounded-2xl bg-white/15 px-4 py-3 text-left font-semibold hover:bg-white/25"
-                  >
-                    <span className="flex-1">{other.title}</span>
-                    <ChevronRight className="size-4.5 shrink-0" aria-hidden="true" />
-                  </button>
-                ))}
-                <p className="mt-2.5 text-[13px] text-[#D6E7F7]">Tap one to look at it instead.</p>
-              </div>
-            ) : null}
-          </div>
-        </div>
-        <Footer>
-          <p className="mb-1 text-center font-display text-xl font-semibold leading-snug text-[#163049]">
-            This is just a first guess. Let’s check together if it’s right for you.
+      <ClueScreen
+        clue={clue}
+        onChange={(next) => {
+          setClue(next);
+          setPicked(true);
+        }}
+        onBack={() => setStep("check")}
+      >
+        <p className="mb-1 text-center font-display text-xl font-semibold leading-snug text-[#163049]">
+          This is just a first guess. Let’s check together if it’s right for you.
+        </p>
+        <Button onClick={() => void saveAndSignIn()}>Sign in with Google</Button>
+        {error ? (
+          <p role="alert" className="text-center text-sm font-medium text-[#163049]">
+            {error}
           </p>
-          <Button onClick={() => void saveAndSignIn()}>Sign in with Google</Button>
-          {error ? (
-            <p role="alert" className="text-center text-sm font-medium text-[#163049]">
-              {error}
-            </p>
-          ) : null}
-        </Footer>
-      </Screen>
+        ) : null}
+      </ClueScreen>
     );
   }
 
@@ -416,6 +374,98 @@ export function GuestIntake() {
   );
 }
 
+/** Swaps "Also possible" clue i with the main one, so they can look at it instead. */
+function swapClue(clue: FirstClue, i: number): FirstClue | null {
+  const other = clue.others?.[i];
+  if (!other) return null;
+  const others = [...(clue.others ?? [])];
+  others[i] = { title: clue.title, why: clue.why, quote: clue.quote };
+  return { title: other.title, why: other.why, quote: other.quote ?? "", others };
+}
+
+/** The clue card, with the footer given as children. */
+function ClueScreen({
+  clue,
+  onChange,
+  onBack,
+  children,
+}: {
+  clue: FirstClue;
+  onChange: (clue: FirstClue) => void;
+  onBack?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Screen>
+      <TopBar onBack={onBack} progress={<Segments full={3} />} label="Your first clue" />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <p className="mt-6 text-lg text-[#3E5873]">Thank you. Here’s what stands out to me.</p>
+        <div className="mt-4 rounded-[1.75rem] bg-[#2D6DAE] p-6 text-white">
+          <p className="flex items-center gap-1.5 text-[13px] font-bold tracking-wider text-[#D6E7F7]">
+            <Lightbulb className="size-3.5" aria-hidden="true" />
+            YOUR FIRST CLUE
+          </p>
+          <h1 className="mt-2 font-display text-[1.7rem] font-bold leading-tight">{clue.title}</h1>
+          {clue.quote ? (
+            <p className="mt-4 rounded-xl border-l-[3px] border-[#D6E7F7] bg-white/15 px-4 py-3 font-medium leading-relaxed">
+              “{clue.quote}”
+            </p>
+          ) : null}
+          <p className="mt-4 leading-relaxed">{clue.why}</p>
+          {clue.others?.length ? (
+            <div className="mt-5 border-t border-white/25 pt-4">
+              <p className="text-[13px] font-bold tracking-wider text-[#D6E7F7]">ALSO POSSIBLE</p>
+              {clue.others.map((other, i) => (
+                <button
+                  key={other.title}
+                  type="button"
+                  onClick={() => {
+                    const next = swapClue(clue, i);
+                    if (next) onChange(next);
+                  }}
+                  aria-label={`${other.title}. Look at this clue instead.`}
+                  className="mt-2 flex min-h-12 w-full items-center gap-2.5 rounded-2xl bg-white/15 px-4 py-3 text-left font-semibold hover:bg-white/25"
+                >
+                  <span className="flex-1">{other.title}</span>
+                  <ChevronRight className="size-4.5 shrink-0" aria-hidden="true" />
+                </button>
+              ))}
+              <p className="mt-2.5 text-[13px] text-[#D6E7F7]">Tap one to look at it instead.</p>
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <Footer>{children}</Footer>
+    </Screen>
+  );
+}
+
+/**
+ * Right after a guest signs in: their clue card again, now with the app's two answers. Either one
+ * opens the chat, where their answers, clue and reply go to Ora as the first message.
+ */
+export function SignedInClue({ kept, onDone }: { kept: KeptIntake; onDone: (kept: KeptIntake) => void }) {
+  const [clue, setClue] = useState(kept.clue);
+  const [picked, setPicked] = useState(Boolean(kept.picked));
+  if (!clue) return null;
+  const reply = (text: string) => onDone({ ...kept, clue, picked, reply: text });
+  return (
+    <ClueScreen
+      clue={clue}
+      onChange={(next) => {
+        setClue(next);
+        setPicked(true);
+      }}
+    >
+      <p className="mb-1 text-center text-lg font-semibold text-[#163049]">Does that sound right to you?</p>
+      <Button onClick={() => reply("Yes, I think so. Let’s find what to do about it.")}>Yes, I think so</Button>
+      <Button kind="soft" onClick={() => reply("Not quite, let’s talk about it.")}>
+        Not quite, let’s talk
+      </Button>
+    </ClueScreen>
+  );
+}
+
 function Screen({ children }: { children: ReactNode }) {
   return <main className="mx-auto flex w-full max-w-lg min-h-0 flex-1 flex-col px-5 pb-6 sm:px-8">{children}</main>;
 }
@@ -424,17 +474,19 @@ function Footer({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-2.5 pt-4">{children}</div>;
 }
 
-function TopBar({ onBack, progress, label }: { onBack: () => void; progress: ReactNode; label: string }) {
+function TopBar({ onBack, progress, label }: { onBack?: () => void; progress: ReactNode; label: string }) {
   return (
     <div className="flex items-center gap-3.5">
-      <button
-        type="button"
-        onClick={onBack}
-        aria-label="Back"
-        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#EAF3FC] text-[#163049] hover:bg-[#D6E7F7]"
-      >
-        <ArrowLeft className="size-5" aria-hidden="true" />
-      </button>
+      {onBack ? (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#EAF3FC] text-[#163049] hover:bg-[#D6E7F7]"
+        >
+          <ArrowLeft className="size-5" aria-hidden="true" />
+        </button>
+      ) : null}
       <div className="flex-1">
         {progress}
         <p className="mt-1.5 text-center text-sm text-[#5B7189]">{label}</p>

@@ -118,11 +118,26 @@ export function intakeMessage(
 /** One saved answer, the same shape the app saves to ora_intake_answers. */
 export type KeptAnswer = { question_id: string; question: string; answer: string; picks: string[] };
 
-/** What a guest did before signing in: the message for Ora, and each answer to save on the account. */
-export type KeptIntake = { message: string; answers: KeptAnswer[] };
+/** What a guest did before signing in, so the clue card can show again and everything moves into the account. */
+export type KeptIntake = {
+  answers: Record<string, string>;
+  picks: Record<string, string[]>;
+  fixes: string[];
+  confirmed?: string[];
+  clue?: FirstClue;
+  picked?: boolean;
+  /** Their answer on the clue card, once they've given it. */
+  reply?: string;
+};
+
+/** The message for Ora, the same as the app sends. */
+export function keptMessage(kept: KeptIntake) {
+  const { answers, picks, ...extras } = kept;
+  return intakeMessage(answers, picks, extras);
+}
 
 /** Each question's answer, then each correction (fix_1, fix_2…), ready to save. */
-export function keptAnswers(answers: Record<string, string>, picks: Record<string, string[]>, fixes: string[] = []) {
+export function keptAnswers({ answers, picks, fixes }: KeptIntake) {
   const rows: KeptAnswer[] = INTAKE_QUESTIONS.filter((q) => answerText(picks[q.id], answers[q.id])).map((q) => ({
     question_id: q.id,
     question: q.question,
@@ -149,16 +164,28 @@ export function keepForSignIn(kept: KeptIntake) {
   }
 }
 
-export function takeKeptAnswers(): KeptIntake | null {
+/** The kept answers, if any, without removing them. */
+export function peekKeptAnswers(): KeptIntake | null {
   try {
     const text = sessionStorage.getItem(PENDING_KEY);
-    sessionStorage.removeItem(PENDING_KEY);
     if (!text) return null;
     const kept = JSON.parse(text) as Partial<KeptIntake>;
-    return typeof kept.message === "string" ? { message: kept.message, answers: kept.answers ?? [] } : null;
+    if (!kept.answers || typeof kept.answers !== "object") return null;
+    return { answers: kept.answers, picks: kept.picks ?? {}, fixes: kept.fixes ?? [], ...kept } as KeptIntake;
   } catch {
     return null;
   }
+}
+
+/** The kept answers, removed from the tab so they're only used once. */
+export function takeKeptAnswers(): KeptIntake | null {
+  const kept = peekKeptAnswers();
+  try {
+    sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Nothing to remove.
+  }
+  return kept;
 }
 
 /**
@@ -167,14 +194,15 @@ export function takeKeptAnswers(): KeptIntake | null {
  * not shown: the answers still go to Ora in the chat.
  */
 export async function saveKeptIntake(supabase: SupabaseClient, kept: KeptIntake) {
+  const rows = keptAnswers(kept);
   const marked = await supabase.auth.updateUser({
     data: { ora_intake_at: new Date().toISOString(), ora_intake_skipped: false },
   });
   if (marked.error) console.warn("Couldn’t mark the welcome questions as done:", marked.error.message);
-  if (!kept.answers.length) return;
+  if (!rows.length) return;
   const updated_at = new Date().toISOString();
   const { error } = await supabase
     .from("ora_intake_answers")
-    .upsert(kept.answers.map((row) => ({ ...row, updated_at })), { onConflict: "user_id,question_id" });
+    .upsert(rows.map((row) => ({ ...row, updated_at })), { onConflict: "user_id,question_id" });
   if (error) console.warn("Couldn’t save the welcome answers:", error.message);
 }
