@@ -39,6 +39,18 @@ export const saveMemoryInput = conversationInput.extend({
   analysis: z.string().trim().min(1).max(12000),
 });
 
+export const intakeInput = tokenInput.extend({
+  answers: z.string().trim().min(1).max(8000),
+});
+
+/** Ora's short "Here's what I heard" points for a new person's welcome answers. */
+export async function summarizeIntakeFor(data: z.infer<typeof intakeInput>) {
+  const { userClient } = await import("./ora-memory.server");
+  await userClient(data.token);
+  const { summarizeIntake } = await import("./ora-intake.server");
+  return { points: await summarizeIntake(data.answers) };
+}
+
 /** Link a conversation that just started to the signed-in user. */
 export async function recordConversationFor(data: z.infer<typeof conversationInput>) {
   const { userClient, ensureConversation } = await import("./ora-memory.server");
