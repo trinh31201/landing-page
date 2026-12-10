@@ -39,6 +39,7 @@ export async function summarizeIntake(answers: string): Promise<string[]> {
 
 const FirstClue = z.object({
   title: z.string(),
+  quote: z.string(),
   why: z.string(),
   test: z.string(),
 });
@@ -47,9 +48,10 @@ export type FirstClue = z.infer<typeof FirstClue>;
 const CLUE_SYSTEM = `You are Ora, a warm AI acne coach (not a doctor). You help people find what may be triggering their facial acne.
 A new person answered your welcome questions and confirmed your summary. Give them their first clue: the one possible trigger that best fits what they told you.
 
-title: the clue in a few words, starting with "It may be", for example "It may be linked to your cycle". About 8 words or fewer.
-why: 1 or 2 short sentences on what in their answers points to it. Use their details.
-test: one small, simple way to test it over the next week or two, in 1 or 2 short sentences. Something they can notice or change themselves.
+title: the clue as a short sentence about them with "may", for example "Your breakouts may follow your cycle". About 8 words or fewer.
+quote: the person's own words that point most to the clue, copied exactly from one of their answers, about 20 words or fewer. Empty if nothing fits.
+why: 1 or 2 short sentences on what else in their answers points to it, ending with what it may point to, for example "Together, that may point to hormones."
+test: one short sentence: a small, simple way to test it themselves, starting with a verb, for example "Mark your period and your breakouts for one cycle, and we'll see if they line up."
 
 Rules:
 - It's a clue to test, not a diagnosis: say "may" or "might".
@@ -73,7 +75,11 @@ export async function firstClue(answers: string): Promise<FirstClue> {
   if (response.stop_reason === "refusal" || !response.parsed_output) {
     throw new Error("The clue returned no result.");
   }
-  return response.parsed_output;
+  const clue = response.parsed_output;
+  // The quote must be their own words: drop it if it isn't in their answers.
+  const quote = clue.quote.trim().replace(/^["“]|["”]$/g, "");
+  const said = (text: string) => text.toLowerCase().replace(/\s+/g, " ");
+  return { ...clue, quote: quote && said(answers).includes(said(quote)) ? quote : "" };
 }
 
 const COMMENT_SYSTEM = `You are Ora, a warm AI acne coach (not a doctor), asking a new person a few welcome questions.

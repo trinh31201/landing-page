@@ -21,7 +21,7 @@ import {
  *   POST /api/ora/record        { conversationId, mode }
  *   POST /api/ora/save-memory   { conversationId, mode, user_profile, analysis }
  *   POST /api/ora/intake-summary { answers } → { points }
- *   POST /api/ora/intake-clue { answers } → { clue: { title, why, test } }
+ *   POST /api/ora/intake-clue { answers } → { clue: { title, quote, why, test } }
  *   POST /api/ora/intake-comment { question, answer } → { comment, audio } (audio: base64 MP3 in Ora's voice, or null)
  */
 const ACTIONS = {
@@ -60,6 +60,7 @@ async function handle(request: Request, action: string) {
     const run = entry.run as (data: z.infer<typeof entry.input>) => Promise<unknown>;
     return json(await run(parsed.data));
   } catch (error) {
+    console.error(`/api/ora/${action} failed:`, error);
     const message = error instanceof Error ? error.message : "Something went wrong.";
     const unauthorized = message === "Not signed in.";
     return json(
