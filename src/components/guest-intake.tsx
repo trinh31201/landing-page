@@ -302,7 +302,7 @@ export function GuestIntake() {
                 id="intake-fix"
                 value={fixText}
                 onChange={(event) => setFixText(event.target.value)}
-                placeholder="Type, or tap to talk"
+                placeholder="Type, or tap the mic to talk"
                 rows={4}
                 className="mt-4 w-full resize-none rounded-3xl bg-[#F3F8FD] p-4 text-lg leading-relaxed text-[#163049] placeholder:text-[#5B7189] focus:outline-2 focus:outline-[#2D6DAE]"
               />
@@ -440,7 +440,7 @@ export function GuestIntake() {
           key={q.id}
           value={answer}
           onChange={(event) => setAnswers((all) => ({ ...all, [q.id]: event.target.value }))}
-          placeholder="Type, or tap to talk"
+          placeholder="Type, or tap the mic to talk"
           rows={q.options ? 3 : 5}
           className="mt-5 w-full resize-none rounded-3xl bg-[#F3F8FD] p-4 text-lg leading-relaxed text-[#163049] placeholder:text-[#5B7189] focus:outline-2 focus:outline-[#2D6DAE]"
         />
@@ -607,7 +607,7 @@ function TopBar({
   );
 }
 
-/** The blue "Tap to talk" button: tap to start, tap again when done. */
+/** The round blue microphone button: tap to start talking, tap again when done. */
 function TalkButton({
   stage,
   onStart,
@@ -617,19 +617,22 @@ function TalkButton({
   onStart: () => void;
   onStop: () => void;
 }) {
-  const label = stage === "recording" ? "I’m listening… tap when done" : stage === "reading" ? "One moment…" : "Tap to talk";
+  const label =
+    stage === "recording" ? "Stop and use what I said" : stage === "reading" ? "One moment…" : "Talk instead of typing";
   return (
     <button
       type="button"
       onClick={stage === "recording" ? onStop : onStart}
       disabled={stage === "reading"}
-      aria-live="polite"
-      className={`mt-3 inline-flex min-h-12 items-center gap-2 rounded-full px-5 font-semibold text-white disabled:opacity-70 ${
-        stage === "recording" ? "animate-pulse bg-[#163049] motion-reduce:animate-none" : "bg-[#2D6DAE] hover:bg-[#25598F]"
+      aria-label={label}
+      title={label}
+      className={`mt-4 ml-2 flex size-14 items-center justify-center rounded-full text-white disabled:opacity-60 ${
+        stage === "recording"
+          ? "animate-pulse bg-[#163049] ring-8 ring-[#D6E7F7] motion-reduce:animate-none"
+          : "bg-[#2D6DAE] hover:bg-[#25598F]"
       }`}
     >
-      <Mic className="size-5" aria-hidden="true" />
-      {label}
+      <Mic className="size-6" aria-hidden="true" />
     </button>
   );
 }
