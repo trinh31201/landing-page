@@ -28,6 +28,10 @@ function Privacy() {
           may store audio recordings of calls.
         </li>
         <li>
+          <b>Your answers to the welcome questions</b>, and the clue Ora finds, even if you don’t sign in. If you
+          sign in afterwards, we link them to your account.
+        </li>
+        <li>
           <b>Photos and files</b> you choose to share in chat, such as skin photos or test results.
         </li>
         <li>
@@ -92,7 +96,8 @@ function Privacy() {
 
       <h2>How long we keep it</h2>
       <p>
-        We keep conversations, transcripts and recordings for up to 90 days, then delete them automatically. We
+        We keep conversations, transcripts and recordings, and welcome answers given without signing in, for up
+        to 90 days, then delete them automatically. We
         keep your email until you unsubscribe or ask us to delete it.
       </p>
 
