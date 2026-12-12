@@ -37,7 +37,7 @@ import {
 } from "@/lib/ora-files";
 import { loadMessages, saveMessage, type ChatMessage } from "@/lib/ora-messages";
 import { keepForSignIn, keptMessage, peekKeptAnswers, saveKeptIntake, takeKeptAnswers } from "@/lib/intake";
-import { SignedInClue } from "@/components/guest-intake";
+import { GuestIntake, SignedInClue } from "@/components/guest-intake";
 import { getSupabase, useSupabaseSession } from "@/lib/supabase";
 
 type Mode = "chat" | "call";
@@ -784,10 +784,34 @@ function Stage() {
  * "Not quite, let's talk". Either opens the chat, which sends their answers, clue and reply to Ora.
  */
 function SignedIn() {
+  const { session } = useSupabaseSession();
   const [kept, setKept] = useState(() => {
     const found = peekKeptAnswers();
     return found?.clue && !found.reply ? found : null;
   });
+  // Signed in without the welcome questions (for example straight from "Sign in"): ask them first,
+  // the same as the app. Their answers and clue then go the same way as a guest's who signed in.
+  const [asking, setAsking] = useState(() => {
+    const meta = session?.user.user_metadata ?? {};
+    return !meta.ora_intake_at && !meta.ora_intake_skipped && !peekKeptAnswers();
+  });
+  if (asking) {
+    return (
+      <GuestIntake
+        onClue={(found) => {
+          keepForSignIn(found);
+          setKept(found);
+          setAsking(false);
+        }}
+        onSkip={() => {
+          void getSupabase()
+            ?.auth.updateUser({ data: { ora_intake_at: new Date().toISOString(), ora_intake_skipped: true } })
+            .catch(() => {});
+          setAsking(false);
+        }}
+      />
+    );
+  }
   if (kept) {
     return (
       <SignedInClue
