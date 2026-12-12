@@ -18,16 +18,13 @@ function serverEnv(key: string): string {
   return value;
 }
 
-/**
- * Writes usage rows. Needs the service role key (set it on Vercel only, never in the app).
- * Without SUPABASE_SERVICE_ROLE_KEY there's no weekly limit: nothing is recorded and everyone can talk.
- */
+/** Writes usage rows. Needs the service role key (set it on Vercel only, never in the app). */
 function admin() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!key) return null;
-  return createClient(process.env.SUPABASE_URL?.trim() || serverEnv("VITE_SUPABASE_URL"), key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+  return createClient(
+    process.env.SUPABASE_URL?.trim() || serverEnv("VITE_SUPABASE_URL"),
+    serverEnv("SUPABASE_SERVICE_ROLE_KEY"),
+    { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
+  );
 }
 
 /**
@@ -71,19 +68,12 @@ async function countReplies(conversationId: string, startedAt: string): Promise<
 export async function usageForUser(userId: string): Promise<Usage> {
   const db = admin();
   const since = weekStart();
-  const resetsAt = new Date(since.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  const limit = FREE_REPLIES_PER_WEEK;
-  if (!db) return { used: 0, limit, percent: 0, resetsAt };
   const { data, error } = await db
     .from("ora_sessions")
     .select("conversation_id, replies, started_at")
     .eq("user_id", userId)
     .gte("started_at", since.toISOString());
-  if (error) {
-    // A wrong key or a database problem never stops people talking: count nothing this time.
-    console.error("Couldn't read usage", error.message);
-    return { used: 0, limit, percent: 0, resetsAt };
-  }
+  if (error) throw new Error(error.message);
   let used = 0;
   for (const row of data ?? []) {
     let replies = row.replies as number | null;
@@ -94,6 +84,8 @@ export async function usageForUser(userId: string): Promise<Usage> {
     }
     used += replies ?? 0;
   }
+  const resetsAt = new Date(since.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const limit = FREE_REPLIES_PER_WEEK;
   return { used, limit, percent: Math.min(100, Math.round((used / limit) * 100)), resetsAt };
 }
 
@@ -117,12 +109,11 @@ export async function startConversation(token: string, mode: "chat" | "call") {
   if (!response.ok) throw new Error(`ElevenLabs returned ${response.status} for a token.`);
   const body = (await response.json()) as { token?: string; conversation_id?: string };
   if (!body.token) throw new Error("ElevenLabs sent no token.");
-  const db = admin();
-  if (db && body.conversation_id) {
-    const { error } = await db
+  if (body.conversation_id) {
+    const { error } = await admin()
       .from("ora_sessions")
       .insert({ conversation_id: body.conversation_id, user_id: userId, mode });
-    if (error) console.error("Couldn't record the conversation", error.message);
+    if (error) throw new Error(error.message);
   }
   return { allowed: true as const, conversationToken: body.token, usage: current };
 }
