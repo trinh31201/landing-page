@@ -32,7 +32,7 @@ function serverEnv(key: string): string {
 /** A Supabase client acting as the signed-in user (RLS applies), plus their verified id. */
 export async function userClient(
   token: string,
-): Promise<{ supabase: SupabaseClient; userId: string; userName: string | null }> {
+): Promise<{ supabase: SupabaseClient; userId: string; userName: string | null; email: string | null }> {
   const supabase = createClient(
     process.env.SUPABASE_URL?.trim() || serverEnv("VITE_SUPABASE_URL"),
     process.env.SUPABASE_PUBLISHABLE_KEY?.trim() || serverEnv("VITE_SUPABASE_PUBLISHABLE_KEY"),
@@ -45,7 +45,9 @@ export async function userClient(
   if (error || !data.user) throw new Error("Not signed in.");
   const meta = data.user.user_metadata ?? {};
   const fullName = (meta.full_name as string | undefined) || (meta.name as string | undefined);
-  return { supabase, userId: data.user.id, userName: fullName?.split(" ")[0] || null };
+  // Only a confirmed email counts (Google sign-ins always are), so no one can claim someone else's.
+  const email = data.user.email && data.user.email_confirmed_at ? data.user.email.toLowerCase() : null;
+  return { supabase, userId: data.user.id, userName: fullName?.split(" ")[0] || null, email };
 }
 
 type ElevenLabsConversation = {
@@ -60,11 +62,19 @@ type ElevenLabsConversation = {
   } | null;
 };
 
+/** ElevenLabs answered with an error; `status` 404 means there's no such conversation. */
+export class ElevenLabsError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export async function fetchConversation(conversationId: string): Promise<ElevenLabsConversation> {
   const response = await fetch(`${ELEVENLABS_API}/${encodeURIComponent(conversationId)}`, {
     headers: { "xi-api-key": serverEnv("ELEVENLABS_API_KEY") },
   });
-  if (!response.ok) throw new Error(`ElevenLabs returned ${response.status} for the conversation.`);
+  if (!response.ok)
+    throw new ElevenLabsError(`ElevenLabs returned ${response.status} for the conversation.`, response.status);
   return (await response.json()) as ElevenLabsConversation;
 }
 

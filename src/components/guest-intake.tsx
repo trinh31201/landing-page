@@ -34,7 +34,14 @@ const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve,
  * their first clue with other possible clues. There's no chat with Ora here: the clue card asks them
  * to sign in with Google, and the answers and clue go to Ora in their new account.
  */
-export function GuestIntake() {
+export function GuestIntake({
+  onClue,
+  onSkip,
+}: {
+  /** Signed in already: hand the answers and clue on, instead of the sign-in card. */
+  onClue?: (kept: KeptIntake) => void;
+  onSkip?: () => void;
+} = {}) {
   const [step, setStep] = useState<Step>("start");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [picks, setPicks] = useState<Record<string, string[]>>({});
@@ -50,6 +57,9 @@ export function GuestIntake() {
   const [clue, setClue] = useState<FirstClue | null>(null);
   const [picked, setPicked] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // This run through the questions, for the saved guest answers.
+  // Only guests' runs are saved as guest answers; signed-in answers go to their account.
+  const [guestId] = useState(() => (onClue ? undefined : crypto.randomUUID()));
 
   const requestComment = useCallback((q: IntakeQuestion, text: string) => {
     const previous = asked.current[q.id];
@@ -160,9 +170,10 @@ export function GuestIntake() {
     setStep("reading");
     try {
       const [{ clue }] = await Promise.all([
-        guestClue({ data: { answers: intakeMessage(answers, picks, { fixes, confirmed }) } }),
+        guestClue({ data: { answers: intakeMessage(answers, picks, { fixes, confirmed }), guestId } }),
         wait(1500),
       ]);
+      if (onClue) return onClue({ answers, picks, fixes, confirmed: points ?? undefined, clue, picked: false });
       setClue(clue);
       setPicked(false);
       setStep("clue");
@@ -178,7 +189,7 @@ export function GuestIntake() {
   async function saveAndSignIn() {
     if (!clue) return;
     setError(null);
-    keepForSignIn({ answers, picks, fixes, confirmed: points ?? undefined, clue, picked });
+    keepForSignIn({ answers, picks, fixes, confirmed: points ?? undefined, clue, picked, guestId });
     const supabase = getSupabase();
     const result = await supabase?.auth.signInWithOAuth({
       provider: "google",
@@ -233,6 +244,15 @@ export function GuestIntake() {
             </a>
             .
           </p>
+          {onSkip ? (
+            <button
+              type="button"
+              onClick={onSkip}
+              className="min-h-11 text-center text-sm font-semibold text-[#2D6DAE] underline-offset-4 hover:underline"
+            >
+              Skip for now
+            </button>
+          ) : null}
         </Footer>
       </Screen>
     );
