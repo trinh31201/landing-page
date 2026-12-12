@@ -31,27 +31,12 @@ export const guestSummary = createServerFn({ method: "POST" })
   });
 
 export const guestClue = createServerFn({ method: "POST" })
-  .inputValidator(answersInput.extend({ guestId: z.string().uuid().optional() }))
+  .inputValidator(answersInput)
   .handler(async ({ data }) => {
     const { checkGuestLimit } = await import("./guest-intake.server");
     checkGuestLimit();
     const { firstClue } = await import("./ora-intake.server");
-    const clue = await firstClue(data.answers);
-    // Keep the answers and clue for the founder (90 days); a failure here never blocks the clue.
-    if (data.guestId) {
-      const { saveGuestIntake } = await import("./ora-guest.server");
-      await saveGuestIntake(data.guestId, data.answers, clue);
-    }
-    return { clue };
-  });
-
-/** After a guest signs in: link the answers they gave as a guest to their account. */
-export const linkGuestIntake = createServerFn({ method: "POST" })
-  .inputValidator(z.object({ token: z.string().min(1), guestId: z.string().uuid() }))
-  .handler(async ({ data }) => {
-    const { linkGuestIntake } = await import("./ora-guest.server");
-    await linkGuestIntake(data.token, data.guestId);
-    return { ok: true };
+    return { clue: await firstClue(data.answers) };
   });
 
 export const guestTranscribe = createServerFn({ method: "POST" })
