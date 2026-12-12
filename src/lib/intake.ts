@@ -128,8 +128,6 @@ export type KeptIntake = {
   picked?: boolean;
   /** Their answer on the clue card, once they've given it. */
   reply?: string;
-  /** The id of this run's saved guest answers, so signing in links them to the account. */
-  guestId?: string;
 };
 
 /** The message for Ora, the same as the app sends. */
