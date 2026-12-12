@@ -1,272 +1,199 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import type { ReactNode } from "react";
+import { AudioLines, Lock, Clock, HeartHandshake } from "lucide-react";
 import { LoginButton } from "@/components/login-button";
-import { Menu, Moon, Phone, Sun, X } from "lucide-react";
-
-const CONTACT_EMAIL = "trinh@oracompanion.com";
-// Formspree form URL (public). Can be overridden with VITE_SIGNUP_ENDPOINT.
-const SIGNUP_ENDPOINT =
-  (import.meta.env.VITE_SIGNUP_ENDPOINT as string | undefined) || "https://formspree.io/f/mgakdpoe";
-const STORAGE_KEY = "ora-early-access-email";
-
-const NAV = [
-  { href: "#for-you", label: "For you" },
-  { href: "#how", label: "How it works" },
-  { href: "#story", label: "Story" },
-  { href: "#faq", label: "FAQ" },
-] as const;
-
-const FOR_YOU = [
-  {
-    title: "Acne for years",
-    body: "You’ve lived with it long enough to be tired of starting over.",
-  },
-  {
-    title: "It keeps coming back",
-    body: "A clearer week doesn’t last, and you’re not sure what changed.",
-  },
-  {
-    title: "You’ve tried a lot",
-    body: "Products, routines, advice. Some helped for a while. None explained it.",
-  },
-  {
-    title: "You want to know why",
-    body: "Not another promise. A clearer picture of your own skin.",
-  },
-] as const;
-
-const STEPS = [
-  {
-    n: "1",
-    title: "Tell Ora what you notice",
-    body: "In your own words. Talk, or type.",
-  },
-  {
-    n: "2",
-    title: "Ora asks one question at a time",
-    body: "So you can think, instead of filling out a long form.",
-  },
-  {
-    n: "3",
-    title: "Ora explains what your symptoms may mean",
-    body: "Plain words. Patterns, not a diagnosis.",
-  },
-  {
-    n: "4",
-    title: "You get your possible triggers and one next step to try",
-    body: "One thing to try. Not a pile of advice.",
-  },
-] as const;
-
-const FAQS = [
-  {
-    q: "Is Ora a doctor?",
-    a: "No. Ora is an AI coach, not a doctor. It doesn’t diagnose, treat, or replace a doctor.",
-  },
-  {
-    q: "Is it free?",
-    a: "Yes. It’s free for early users. You get help understanding your acne, a direct line to me, and a real say in what Ora becomes.",
-  },
-  {
-    q: "How is it different from ChatGPT or other acne apps?",
-    a: "Ora is only for acne that keeps coming back. You talk in your own words. It asks one question at a time, looks for your patterns and possible triggers, and explains what your symptoms may mean. It isn’t a general chatbot, and it isn’t a shop for products.",
-  },
-  {
-    q: "Can I talk by voice?",
-    a: "Yes, or type. Use the chat button on this page to talk, or type if you’d rather write.",
-  },
-  {
-    q: "What happens to my data?",
-    a: "What you share is used only to help you. It is never sold. You can ask to delete it anytime.",
-  },
-] as const;
 
 function Logo({ className = "" }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
-      <img src="/ora-logo.png" alt="" width={32} height={32} className="size-8 shrink-0 object-contain" />
-      <span className="font-display text-lg font-semibold tracking-tight text-ink">Ora</span>
+      <img src="/ora-logo.png" alt="" width={36} height={36} className="size-9 shrink-0 object-contain" />
+      <span className="font-display text-2xl font-semibold tracking-tight text-ink">Ora</span>
     </span>
   );
 }
 
-function ThemeToggle() {
-  function toggle() {
-    const next = !document.documentElement.classList.contains("dark");
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("ora-theme", next ? "dark" : "light");
-    } catch {
-      /* ignore private mode */
-    }
-  }
-
+function TalkButton({ className = "", tone = "blue" }: { className?: string; tone?: "blue" | "white" }) {
+  const colors = tone === "white" ? "bg-white text-[#163049] hover:bg-[#EAF3FC]" : "bg-[#2D6DAE] text-white hover:bg-[#245E99]";
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label="Toggle color theme"
-      className="inline-flex size-11 items-center justify-center rounded-xl text-ink"
+    <a
+      href="/talk"
+      className={`inline-flex min-h-14 items-center justify-center gap-2 rounded-full px-7 text-lg font-semibold transition-colors ${colors} ${className}`}
     >
-      <Sun className="hidden size-5 dark:block" aria-hidden="true" />
-      <Moon className="size-5 dark:hidden" aria-hidden="true" />
-    </button>
+      <AudioLines className="size-5 shrink-0" aria-hidden="true" />
+      Talk to Ora, it’s free
+    </a>
   );
 }
 
-function SignupForm({
-  submitted,
-  onSubmitted,
-  tone,
-}: {
-  submitted: string | null;
-  onSubmitted: (email: string | null) => void;
-  tone: "default" | "inverse";
-}) {
-  const reactId = useId();
-  const inputId = `email-${reactId}`;
-  const hintId = `hint-${reactId}`;
-  const errorId = `error-${reactId}`;
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-  const inverse = tone === "inverse";
+/* ---------- Phone mockups (always light, like the app) ---------- */
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    if (String(data.get("bot-field") || "").trim()) {
-      onSubmitted("ok");
-      return;
-    }
-    const email = String(data.get("email") || "").trim();
-    if (!email) {
-      setError("Enter your email address.");
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("That email doesn’t look complete.");
-      return;
-    }
-    setError("");
-    setPending(true);
-    let posted = false;
-    if (SIGNUP_ENDPOINT) {
-      try {
-        const response = await fetch(SIGNUP_ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ email, _subject: "New Ora signup" }),
-        });
-        posted = response.ok;
-      } catch {
-        posted = false;
-      }
-    }
-    setPending(false);
-    if (posted) {
-      try {
-        localStorage.setItem(STORAGE_KEY, email);
-      } catch {
-        // Saving locally is optional.
-      }
-      onSubmitted(email);
-      return;
-    }
-    setError(`Something went wrong. Email ${CONTACT_EMAIL} and I’ll add you.`);
-  }
-
-  if (submitted) {
-    return (
-      <div className={inverse ? "text-on-action" : "text-ink"} role="status">
-        <p className="font-medium">You’re in. You’ll help shape Ora from the start. I’ll email you when early access opens.</p>
-        <button
-          type="button"
-          className={`mt-3 inline-flex min-h-12 items-center text-sm underline decoration-current underline-offset-4 ${inverse ? "text-on-action" : "text-forest"}`}
-          onClick={() => {
-            try {
-              localStorage.removeItem(STORAGE_KEY);
-            } catch {
-              /* ignore */
-            }
-            onSubmitted(null);
-          }}
-        >
-          Use a different email
-        </button>
-      </div>
-    );
-  }
-
+function Phone({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <form
-      name="early-access"
-      onSubmit={onSubmit}
-      noValidate
+    <figure
+      aria-label={label}
+      className="mx-auto w-[300px] shrink-0 rounded-[48px] bg-[#163049] p-[11px] shadow-[0_30px_60px_rgba(22,48,73,0.22)] sm:w-[320px]"
     >
-      <p className="hp-field" aria-hidden="true">
-        <label>
-          Don’t fill this out if you’re human: <input name="bot-field" tabIndex={-1} autoComplete="off" />
-        </label>
-      </p>
-      <div className="mx-auto w-full max-w-lg">
-        <label htmlFor={inputId} className={`mb-2 block text-left text-sm font-medium ${inverse ? "text-on-action" : "text-ink"}`}>
-          Email address
-        </label>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <input
-            id={inputId}
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            required
-            placeholder="you@email.com"
-            aria-describedby={error ? `${hintId} ${errorId}` : hintId}
-            aria-invalid={error ? true : undefined}
-            className={`field h-12 min-w-0 flex-1 rounded-xl px-4 text-base ${inverse ? "field-paper" : ""}`}
-          />
-          <button
-            type="submit"
-            disabled={pending}
-            className={`btn-action h-12 rounded-xl px-5 text-base font-medium ${inverse ? "btn-paper" : ""}`}
-          >
-            {pending ? "Sending…" : "Join & shape Ora"}
-          </button>
-        </div>
-        <p id={hintId} className={`mt-3 text-sm leading-relaxed ${inverse ? "text-on-action" : "text-muted"}`}>
-          Ora is an AI coach, not a doctor, and doesn’t diagnose.
+      <div className="flex h-[600px] flex-col gap-2.5 overflow-hidden rounded-[38px] bg-white px-4 pb-4 pt-11 text-left text-[13.5px] leading-snug text-[#163049] sm:h-[640px]">
+        {children}
+      </div>
+    </figure>
+  );
+}
+
+function Me({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex justify-end">
+      <p className="max-w-[80%] rounded-[18px] bg-[#EAF3FC] px-3.5 py-2.5">{children}</p>
+    </div>
+  );
+}
+
+function OraSays({ children }: { children: ReactNode }) {
+  return <p className="max-w-[92%]">{children}</p>;
+}
+
+function Composer() {
+  return (
+    <div className="mt-auto flex items-center gap-2 rounded-full bg-[#F3F8FD] p-1.5" aria-hidden="true">
+      <span className="flex-1 pl-3 text-[#5B7189]">Type a message</span>
+      <span className="flex size-9 items-center justify-center rounded-full bg-[#2D6DAE] text-white">
+        <AudioLines className="size-4" />
+      </span>
+    </div>
+  );
+}
+
+function ChatPhone() {
+  return (
+    <Phone label="Example: chatting with Ora">
+      <Me>My skin was clear all summer. Now it’s breaking out again.</Me>
+      <OraSays>That happens to a lot of people. What changed for you in the last few weeks?</OraSays>
+      <Me>Big deadline at work. I’ve been sleeping like 5 hours.</Me>
+      <OraSays>That’s a lot. Where are the new breakouts showing up most?</OraSays>
+      <Me>Mostly my chin and jaw.</Me>
+      <Composer />
+    </Phone>
+  );
+}
+
+function CluePhone() {
+  return (
+    <Phone label="Example: a clue from Ora">
+      <OraSays>Thank you, that helps. I think I see a pattern.</OraSays>
+      <div className="rounded-[20px] bg-[#2D6DAE] p-4 text-white">
+        <p className="text-[11px] font-bold tracking-[0.06em] opacity-90">YOUR CLUE</p>
+        <p className="mt-1.5 font-display text-xl font-semibold leading-tight">Breakouts may follow your busy weeks</p>
+        <p className="mt-3 rounded-r-xl border-l-[3px] border-white/60 bg-white/10 px-3 py-2 text-[13px]">
+          “After that launch ended, my skin cleared up in about two weeks.”
         </p>
-        {error ? (
-          <p id={errorId} role="alert" className={`mt-2 text-sm font-medium ${inverse ? "text-on-action" : "text-ink"}`}>
-            {error}
-          </p>
-        ) : null}
+        <p className="mt-3 text-[13px] opacity-95">
+          Your breakouts showed up during deadlines, when you slept 5 hours, and cleared when work calmed down.
+        </p>
+        <div className="mt-3 flex gap-2">
+          <span className="flex-1 rounded-full bg-white py-2 text-center text-[13px] font-bold text-[#163049]">
+            Yes, I think so
+          </span>
+          <span className="flex-1 rounded-full bg-white/20 py-2 text-center text-[13px] font-bold">Not quite</span>
+        </div>
       </div>
-    </form>
+      <Composer />
+    </Phone>
   );
 }
+
+function HomePhone() {
+  const steps = [
+    { text: "Gentle cleanser", done: true },
+    { text: "Spot treatment", done: false },
+    { text: "Moisturizer", done: true },
+  ];
+  return (
+    <Phone label="Example: your Home screen in Ora">
+      <p className="text-[11px] font-semibold text-[#5B7189]">Saturday, Dec 5</p>
+      <p className="font-display text-[22px] font-semibold">Hi, Trinh</p>
+      <div className="rounded-[18px] bg-[#F3F8FD] px-3.5 py-3">
+        <p className="mb-1.5 text-[12px] font-bold text-[#3E5873]">Night routine · 2 of 3</p>
+        {steps.map((step) => (
+          <div key={step.text} className="flex items-center gap-2.5 py-1">
+            <span
+              className={`size-5 shrink-0 rounded-full ${step.done ? "bg-[#2D6DAE]" : "border-[2.5px] border-[#2D6DAE] bg-white"}`}
+            />
+            <span className={step.done ? "text-[#5B7189] line-through" : ""}>{step.text}</span>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <div className="flex-1 rounded-2xl bg-[#F3F8FD] px-3 py-2.5">
+          <p className="text-[11px] font-semibold text-[#5B7189]">Skin today</p>
+          <p className="font-display text-xl font-semibold">3/5</p>
+        </div>
+        <div className="flex-1 rounded-2xl bg-[#F3F8FD] px-3 py-2.5">
+          <p className="text-[11px] font-semibold text-[#5B7189]">Streak</p>
+          <p className="font-display text-xl font-semibold">6 days</p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2.5 rounded-2xl border-[1.5px] border-[#EAF3FC] px-3 py-2.5">
+        <span className="flex h-10 w-9 flex-col items-center justify-center rounded-[10px] bg-[#EAF3FC] leading-tight">
+          <span className="text-[9px] font-bold text-[#2D6DAE]">DEC</span>
+          <span className="font-display text-base font-semibold">10</span>
+        </span>
+        <span>
+          <span className="block text-[13px] font-bold">Dermatologist</span>
+          <span className="block text-[12px] text-[#3E5873]">Thu · 3:30 PM</span>
+        </span>
+      </div>
+    </Phone>
+  );
+}
+
+function PrivacyPhone() {
+  return (
+    <Phone label="Example: your account and data">
+      <div className="flex flex-1 flex-col items-center justify-center gap-3.5 text-center">
+        <span className="flex size-20 items-center justify-center rounded-full bg-[#EAF3FC] text-[#2D6DAE]">
+          <Lock className="size-9" strokeWidth={1.8} aria-hidden="true" />
+        </span>
+        <p className="font-display text-2xl font-semibold">Your conversations</p>
+        <p className="max-w-[230px] text-[#3E5873]">Saved only to your account. You can delete everything anytime.</p>
+        <span className="mt-2 w-full rounded-full bg-[#FBE9E6] py-3 font-semibold text-[#B4433A]">Delete my account</span>
+      </div>
+    </Phone>
+  );
+}
+
+/* ---------- Page ---------- */
+
+const FEATURES = [
+  {
+    id: "talk",
+    eyebrow: "Talk or chat, anytime",
+    title: "Tell Ora what’s going on with your skin.",
+    body: "Use your voice or type. Day or night, Ora listens and asks the right questions, so you don’t have to know where to start.",
+    phone: <ChatPhone />,
+  },
+  {
+    id: "clues",
+    eyebrow: "Find your clues",
+    title: "See what might be behind your breakouts.",
+    body: "Ora notices patterns you might miss, like stress, sleep, food, products or your cycle, and turns them into clues you can test.",
+    phone: <CluePhone />,
+  },
+  {
+    id: "memory",
+    eyebrow: "Ora remembers you",
+    title: "Your coach knows your whole story.",
+    body: "Sign in and Ora learns about your acne over time: your routine, what you’ve tried, and what helps. You never have to start over.",
+    phone: <HomePhone />,
+  },
+  {
+    id: "privacy",
+    eyebrow: "Private and safe",
+    title: "Your story stays yours.",
+    body: "Your conversations are saved only to your account, never sold, and you can delete them anytime. Ora is a coach, not a doctor, and works alongside your dermatologist.",
+    phone: <PrivacyPhone />,
+  },
+] as const;
 
 export function Landing() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [submitted, setSubmitted] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) setSubmitted(saved);
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   return (
     <div id="top" className="min-h-screen bg-bg text-ink">
       <a
@@ -276,254 +203,85 @@ export function Landing() {
         Skip to content
       </a>
 
-      <header className="header-bar sticky top-0 z-40 border-b border-line backdrop-blur-md">
-        <div className="nav-row mx-auto h-16 max-w-6xl gap-3 px-5 sm:px-8">
+      <header className="header-bar sticky top-0 z-40 backdrop-blur-md">
+        <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
           <a href="#top" className="rounded-xl" aria-label="Ora, home">
             <Logo />
           </a>
-          <nav aria-label="Page" className="hidden items-center gap-1 md:flex">
-            {NAV.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="inline-flex h-11 items-center rounded-xl px-3 text-sm text-muted hover:text-ink"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
-          <div className="nav-actions flex items-center gap-1 sm:gap-2">
-            <ThemeToggle />
-            <a
-              href="#early"
-              className="btn-action hidden h-11 items-center rounded-xl px-4 text-sm font-medium sm:inline-flex"
-            >
-              Get early access
-            </a>
+          <div className="flex items-center gap-2">
             <LoginButton />
-            <button
-              type="button"
-              className="inline-flex size-11 items-center justify-center rounded-xl text-ink md:hidden"
-              aria-expanded={menuOpen}
-              aria-controls="mobile-nav"
-              onClick={() => setMenuOpen((open) => !open)}
+            <a
+              href="/talk"
+              className="hidden min-h-11 items-center rounded-full bg-[#163049] px-5 text-sm font-semibold text-white hover:bg-[#0F2236] sm:inline-flex dark:bg-white dark:text-[#163049]"
             >
-              {menuOpen ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
-              <span className="sr-only">{menuOpen ? "Close menu" : "Open menu"}</span>
-            </button>
+              Talk to Ora
+            </a>
           </div>
         </div>
-        {menuOpen ? (
-          <nav id="mobile-nav" aria-label="Page" className="border-t border-line px-5 py-3 md:hidden">
-            {NAV.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="flex min-h-12 items-center text-base text-ink"
-                onClick={() => setMenuOpen(false)}
-              >
-                {item.label}
-              </a>
-            ))}
-            <a
-              href="#early"
-              className="btn-action mt-2 inline-flex h-12 w-full items-center justify-center rounded-xl px-4 text-base font-medium"
-              onClick={() => setMenuOpen(false)}
-            >
-              Get early access
-            </a>
-          </nav>
-        ) : null}
       </header>
 
       <main id="main">
-        <section id="early" className="hero-glow scroll-mt-24 px-5 pb-16 pt-14 sm:px-8 sm:pb-20 sm:pt-20">
-          <div className="mx-auto max-w-4xl text-center">
-            <p className="inline-flex items-center gap-2 rounded-full bg-peach-soft px-3 py-1 text-sm font-medium text-forest">
-              <span className="size-1.5 rounded-full bg-peach" aria-hidden="true" />
-              Free early access · Shape Ora from day one
-            </p>
-            <h1 className="mx-auto mt-6 text-3xl font-semibold leading-tight tracking-tight text-forest sm:text-4xl lg:text-5xl">
-              <span className="block sm:whitespace-nowrap">Your Personal AI Acne Coach.</span>
-              <span className="block sm:whitespace-nowrap">From Understanding to Treatment.</span>
-            </h1>
-            <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted">
-              Talk it through with Ora. Discover possible acne triggers, understand your skin, and find
-              personalized treatment approaches that fit your needs. Ora stays with you along the way, helping you
-              adjust as your skin changes.
-            </p>
-            <p className="mx-auto mt-3 max-w-xl text-lg font-medium text-ink">
-              Sign up now to shape Ora from the beginning.
-            </p>
-            <div className="mt-6">
-              <SignupForm submitted={submitted} onSubmitted={setSubmitted} tone="default" />
-            </div>
-            <div className="mx-auto mt-8 flex max-w-xl flex-col items-center gap-3">
-              <p className="text-lg font-medium text-ink">Curious to find the first clue for your acne?</p>
-              <a
-                href="/talk"
-                className="btn-action inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-base font-medium"
-              >
-                <Phone className="size-5 shrink-0" aria-hidden="true" />
-                Talk to Ora
-              </a>
-            </div>
-          </div>
+        {/* 1. Hero */}
+        <section className="flex min-h-[calc(100svh-4.5rem)] flex-col items-center justify-center px-5 pb-16 pt-10 text-center sm:px-8">
+          <img src="/ora-logo.png" alt="" width={112} height={112} className="size-24 object-contain sm:size-28" />
+          <h1 className="mt-7 max-w-4xl font-display text-5xl font-semibold leading-[1.03] tracking-tight sm:text-6xl lg:text-7xl">
+            Your acne keeps coming back. Let’s find out why.
+          </h1>
+          <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted sm:text-xl">
+            Ora is an AI acne coach. Talk or chat about your skin and your life, and Ora helps you find what might be
+            triggering your breakouts.
+          </p>
+          <TalkButton className="mt-9" />
+          <p className="mt-3 text-sm text-muted">No sign-up needed to try</p>
         </section>
 
-        <section id="for-you" className="scroll-mt-24 px-5 py-16 sm:px-8 sm:py-24">
-          <div className="mx-auto max-w-6xl">
-            <h2 className="text-center text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
-              Ora is for you if…
-            </h2>
-            <ul className="mt-10 grid gap-4 sm:grid-cols-2">
-              {FOR_YOU.map((item) => (
-                <li key={item.title} className="shadow-card rounded-2xl bg-card p-6">
-                  <h3 className="text-xl font-semibold text-forest">{item.title}</h3>
-                  <p className="mt-2 leading-relaxed text-muted">{item.body}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        <section id="how" className="scroll-mt-24 bg-sage-soft px-5 py-16 sm:px-8 sm:py-24">
-          <div className="mx-auto max-w-6xl">
-            <h2 className="text-center text-3xl font-semibold tracking-tight text-forest sm:text-4xl">How it works</h2>
-            <ol className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              {STEPS.map((step) => (
-                <li key={step.n} className="shadow-card rounded-2xl bg-card p-6">
-                  <span className="inline-flex size-11 items-center justify-center rounded-xl bg-sage-soft font-display text-lg font-semibold text-forest">
-                    {step.n}
-                  </span>
-                  <h3 className="mt-4 text-lg font-semibold leading-snug text-ink">{step.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">{step.body}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section id="example" className="scroll-mt-24 px-5 py-16 sm:px-8 sm:py-24" aria-labelledby="example-title">
-          <div className="mx-auto max-w-xl">
-            <h2 id="example-title" className="text-center text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
-              Example chat
-            </h2>
-            <figure className="shadow-card mt-10 rounded-2xl bg-card p-5 sm:p-8">
-              <figcaption className="text-sm font-medium text-forest">Example only.</figcaption>
-              <div className="mt-6 flex flex-col gap-4">
-                <div className="ml-8 rounded-2xl bg-sage-soft px-4 py-3 sm:ml-16">
-                  <p className="text-sm font-medium text-forest">You</p>
-                  <p className="mt-1 leading-relaxed">
-                    The spots along my jaw show up almost every month, just before my period. The creams I use don’t
-                    seem to change that.
-                  </p>
-                </div>
-                <div className="mr-6 rounded-2xl bg-bg px-4 py-3 sm:mr-10">
-                  <p className="text-sm font-medium text-forest">Ora</p>
-                  <p className="mt-1 leading-relaxed">
-                    A jawline flare that keeps the same timing can point to a hormone pattern, more than to the cream
-                    itself. That is not a diagnosis. It is one possible reading of what you noticed.
-                  </p>
-                  <p className="mt-3 leading-relaxed">
-                    When the spots come, are they deep and sore, or more on the surface?
-                  </p>
-                </div>
+        {/* 2–5. Features, each with one phone screen */}
+        {FEATURES.map((feature, index) => (
+          <section
+            key={feature.id}
+            id={feature.id}
+            className={`scroll-mt-20 px-5 py-16 sm:px-8 sm:py-24 ${index % 2 === 0 ? "bg-sage-soft" : ""}`}
+          >
+            <div
+              className={`mx-auto flex max-w-6xl flex-col items-center gap-12 md:gap-20 ${
+                index % 2 === 0 ? "md:flex-row" : "md:flex-row-reverse"
+              }`}
+            >
+              <div className="max-w-xl flex-1 text-center md:text-left">
+                <p className="text-sm font-bold uppercase tracking-[0.08em] text-forest">{feature.eyebrow}</p>
+                <h2 className="mt-3 font-display text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">
+                  {feature.title}
+                </h2>
+                <p className="mt-5 text-lg leading-relaxed text-muted sm:text-xl">{feature.body}</p>
               </div>
-            </figure>
-          </div>
-        </section>
-
-        <section id="story" className="scroll-mt-24 bg-sage-soft px-5 py-16 sm:px-8 sm:py-24">
-          <div className="mx-auto max-w-2xl">
-            <h2 className="text-center text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
-              Why I built Ora
-            </h2>
-            <div className="shadow-card mt-10 rounded-2xl bg-card p-6 sm:p-10">
-              <p
-                className="inline-flex size-11 items-center justify-center rounded-xl bg-sage-soft font-display text-lg font-semibold text-forest"
-                aria-hidden="true"
-              >
-                T
-              </p>
-              <div className="mt-4 space-y-4 text-lg leading-relaxed">
-                <p>I’m Trinh, a software engineer in Japan. I’ve had acne for ten years.</p>
-                <p>I tried a lot of things that worked for a while and then stopped, and I still couldn’t see why it kept coming back.</p>
-                <p>I built Ora so you can talk it through in your own words, see the patterns, and finally understand your skin.</p>
-                <p>If you’re here early, you can write to me directly, and you get a real say in what Ora becomes.</p>
-              </div>
+              {feature.phone}
             </div>
-          </div>
-        </section>
+          </section>
+        ))}
 
-        <section id="privacy" className="scroll-mt-24 px-5 py-16 sm:px-8 sm:py-24">
-          <div className="mx-auto max-w-6xl">
-            <h2 className="text-center text-3xl font-semibold tracking-tight text-forest sm:text-4xl">
-              Privacy and trust
-            </h2>
-            <p className="mx-auto mt-4 max-w-2xl text-center text-lg leading-relaxed text-muted">
-              What you share is used only to help you. It is never sold. You can ask to delete it anytime.
-            </p>
-            <ul className="mt-10 grid gap-4 md:grid-cols-3">
-              <li className="shadow-card rounded-2xl bg-card p-6">
-                <h3 className="text-lg font-semibold text-forest">Only to help you</h3>
-                <p className="mt-2 leading-relaxed text-muted">
-                  Your words are there so Ora can look for patterns in your skin. Not for ads.
-                </p>
-              </li>
-              <li className="shadow-card rounded-2xl bg-card p-6">
-                <h3 className="text-lg font-semibold text-forest">Never sold</h3>
-                <p className="mt-2 leading-relaxed text-muted">
-                  Ora doesn’t sell what you share, and it doesn’t hand it to product brands.
-                </p>
-              </li>
-              <li className="shadow-card rounded-2xl bg-card p-6">
-                <h3 className="text-lg font-semibold text-forest">Delete anytime</h3>
-                <p className="mt-2 leading-relaxed text-muted">
-                  Ask, and I’ll delete what you’ve shared. Write to {CONTACT_EMAIL}.
-                </p>
-              </li>
-            </ul>
-          </div>
-        </section>
-
-        <section id="faq" className="scroll-mt-24 bg-sage-soft px-5 py-16 sm:px-8 sm:py-24">
-          <div className="mx-auto max-w-2xl">
-            <h2 className="text-center text-3xl font-semibold tracking-tight text-forest sm:text-4xl">FAQ</h2>
-            <div className="mt-10 divide-y divide-line overflow-hidden rounded-2xl bg-card shadow-card">
-              {FAQS.map((item) => (
-                <details key={item.q} className="group px-5 py-1 sm:px-6">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 font-medium text-ink [&::-webkit-details-marker]:hidden">
-                    {item.q}
-                    <span className="text-forest group-open:hidden" aria-hidden="true">
-                      +
-                    </span>
-                    <span className="hidden text-forest group-open:inline" aria-hidden="true">
-                      –
-                    </span>
-                  </summary>
-                  <p className="pb-4 leading-relaxed text-muted">{item.a}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section id="join" className="scroll-mt-24 bg-action px-5 py-16 text-on-action sm:px-8 sm:py-24">
-          <div className="mx-auto max-w-xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight text-on-action sm:text-4xl">Help shape Ora with me</h2>
-            <p className="mt-4 text-lg leading-relaxed text-on-action">
-              Early access is free. You get help understanding your acne, a direct line to me, and a real say in what
-              Ora becomes.
-            </p>
-            <div className="mt-8 text-left sm:text-center">
-              <SignupForm submitted={submitted} onSubmitted={setSubmitted} tone="inverse" />
-            </div>
-          </div>
+        {/* 6. Final call */}
+        <section className="bg-[#163049] px-5 py-24 text-center text-white sm:px-8 sm:py-32">
+          <img src="/ora-logo.png" alt="" width={88} height={88} className="mx-auto size-22 object-contain" />
+          <h2 className="mx-auto mt-6 max-w-3xl font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
+            Ready to find your first clue?
+          </h2>
+          <p className="mt-4 text-lg text-[#C9DEF5] sm:text-xl">It takes a few minutes. No sign-up needed.</p>
+          <TalkButton tone="white" className="mt-9" />
+          <ul className="mx-auto mt-12 flex max-w-3xl flex-wrap justify-center gap-x-8 gap-y-3 text-sm text-[#C9DEF5]">
+            <li className="inline-flex items-center gap-2">
+              <Clock className="size-4" aria-hidden="true" /> Here day or night
+            </li>
+            <li className="inline-flex items-center gap-2">
+              <Lock className="size-4" aria-hidden="true" /> Private, never sold
+            </li>
+            <li className="inline-flex items-center gap-2">
+              <HeartHandshake className="size-4" aria-hidden="true" /> Free while in early access
+            </li>
+          </ul>
         </section>
       </main>
 
-      <footer className="px-5 pb-28 pt-12 sm:px-8">
+      <footer className="px-5 pb-16 pt-12 sm:px-8">
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="font-medium">© 2026 Ora</p>
