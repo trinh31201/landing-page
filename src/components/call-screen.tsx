@@ -17,12 +17,13 @@ import {
 import { FileText, LoaderCircle, MessageSquare, Mic, MicOff, Phone, Plus } from "lucide-react";
 import { GuestStage } from "@/components/guest-talk";
 import { LoginButton } from "@/components/login-button";
-import { AGENT_ID, Composer, ORB_STYLE, OraAvatar, Orb } from "@/components/talk-parts";
+import { Composer, ORB_STYLE, OraAvatar, Orb } from "@/components/talk-parts";
 import {
   loadMemory,
   NEW_VISITOR_VARIABLES,
   recordConversation,
   saveMemoryFromOra,
+  startConversation,
   type OraMemory,
   type OraVariables,
 } from "@/lib/ora-memory";
@@ -41,7 +42,12 @@ import { getSupabase, useSupabaseSession } from "@/lib/supabase";
 type Mode = "chat" | "call";
 
 /** Session limit for logged-in users. Needs the "max duration" override allowed on the agent. */
-const LOGGED_IN_MAX_SECONDS = 30 * 60;
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** Shown when this week's free 30 minutes are used up. A conversation already going is never cut off. */
+function limitMessage(resetsAt: string) {
+  return `You’ve used your free 30 minutes with Ora this week. Your chats are saved, and you can talk again on ${WEEKDAYS[new Date(resetsAt).getDay()]}.`;
+}
 
 /** Messages from the same sender within this gap share one timestamp, as in most chat apps. */
 const GROUP_GAP_MS = 5 * 60 * 1000;
@@ -289,6 +295,7 @@ function Thread({
   error,
   setError,
   userId,
+  getToken,
 }: {
   messages: ChatMessage[];
   ready: boolean;
@@ -303,6 +310,7 @@ function Thread({
   error: string | null;
   setError: (message: string | null) => void;
   userId: string;
+  getToken: () => string | null;
 }) {
   const { status } = useConversationStatus();
   const { startSession, endSession, sendUserMessage, sendMultimodalMessage, uploadFile } =
@@ -317,37 +325,58 @@ function Thread({
   const idle = status === "disconnected";
   const continuing = messages.length > 0;
 
-  // Start a session of the given kind, carrying the thread so far.
+  // Start a session of the given kind, carrying the thread so far. The server checks this week's
+  // free time first and hands out a one-time token; Ora won't connect without one.
+  const starting = useRef(false);
   const start = useCallback(
     (kind: Mode) => {
+      if (starting.current) return;
+      starting.current = true;
       setError(null);
       sessionKindRef.current = kind;
       // Continuing the thread (by text or voice), Ora says nothing until the person does;
       // only a brand-new voice conversation opens with a greeting.
       const greeting = kind === "call" && !continuing ? variables.greeting : "";
-      try {
-        startSession({
-          agentId: AGENT_ID,
-          // Shows as the user in ElevenLabs' conversation history; matches the Supabase account.
-          userId,
-          textOnly: kind === "chat",
-          // Logged-in sessions get 30 minutes; the agent's own limit (5 minutes) applies to everyone else.
-          overrides: {
-            conversation: { textOnly: kind === "chat", maxDurationSeconds: LOGGED_IN_MAX_SECONDS },
-          },
-          dynamicVariables: { ...variables, greeting, recent_messages: recentMessages(messages) },
-        });
-      } catch {
+      const failed = (message: string) => {
         sessionKindRef.current = null;
-        setError(
-          kind === "call"
-            ? "We couldn’t start talking. Please allow microphone access in your browser and try again."
-            : "We couldn’t reach Ora. Please try again.",
-        );
+        pending.current = [];
+        setError(message);
         if (kind === "call") setMode("chat");
-      }
+      };
+      (async () => {
+        const token = getToken();
+        if (!token) return failed("Please log in again to talk with Ora.");
+        let conversationToken: string;
+        try {
+          const result = await startConversation({ data: { token, mode: kind } });
+          if (!result.allowed) return failed(limitMessage(result.usage.resetsAt));
+          if (!result.conversationToken) return failed("We couldn’t reach Ora. Please try again.");
+          conversationToken = result.conversationToken;
+        } catch {
+          return failed("We couldn’t reach Ora. Please try again.");
+        }
+        try {
+          await startSession({
+            conversationToken,
+            // Shows as the user in ElevenLabs' conversation history; matches the Supabase account.
+            userId,
+            textOnly: kind === "chat",
+            // The 30-minute limit is set on the agent itself, so it can't be changed from the browser.
+            overrides: { conversation: { textOnly: kind === "chat" } },
+            dynamicVariables: { ...variables, greeting, recent_messages: recentMessages(messages) },
+          });
+        } catch {
+          failed(
+            kind === "call"
+              ? "We couldn’t start talking. Please allow microphone access in your browser and try again."
+              : "We couldn’t reach Ora. Please try again.",
+          );
+        }
+      })().finally(() => {
+        starting.current = false;
+      });
     },
-    [continuing, messages, sessionKindRef, setError, setMode, startSession, userId, variables],
+    [continuing, getToken, messages, sessionKindRef, setError, setMode, startSession, userId, variables],
   );
 
   // Talk mode: once any chat session has closed, open a voice session. It starts on the next
@@ -618,6 +647,7 @@ function Stage() {
   const { session } = useSupabaseSession();
   const tokenRef = useRef<string | null>(null);
   tokenRef.current = session?.access_token ?? null;
+  const getToken = useCallback(() => tokenRef.current, []);
   const [memory, setMemory] = useState<OraMemory | null>(null);
   const refreshTimers = useRef<number[]>([]);
 
@@ -740,6 +770,7 @@ function Stage() {
         error={error}
         setError={setError}
         userId={session?.user.id ?? ""}
+        getToken={getToken}
       />
     </ConversationProvider>
   );
