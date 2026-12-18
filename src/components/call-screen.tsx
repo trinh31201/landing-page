@@ -389,8 +389,12 @@ function Thread({
     if (!kept) return;
     const supabase = getSupabase();
     if (supabase) void saveKeptIntake(supabase, kept);
-    const token = getToken();
-    if (kept.guestId && token) void linkGuestIntake({ data: { token, guestId: kept.guestId } }).catch(() => {});
+    const guestId = kept.guestId;
+    if (supabase && guestId)
+      void supabase.auth.getSession().then(({ data }) => {
+        const token = data.session?.access_token;
+        if (token) void linkGuestIntake({ data: { token, guestId } }).catch(() => {});
+      });
     if (messages.length === 0) send(keptMessage(kept));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
