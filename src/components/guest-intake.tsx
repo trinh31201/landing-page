@@ -50,6 +50,8 @@ export function GuestIntake() {
   const [clue, setClue] = useState<FirstClue | null>(null);
   const [picked, setPicked] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // This run through the questions, for the saved guest answers.
+  const [guestId] = useState(() => crypto.randomUUID());
 
   const requestComment = useCallback((q: IntakeQuestion, text: string) => {
     const previous = asked.current[q.id];
@@ -160,7 +162,7 @@ export function GuestIntake() {
     setStep("reading");
     try {
       const [{ clue }] = await Promise.all([
-        guestClue({ data: { answers: intakeMessage(answers, picks, { fixes, confirmed }) } }),
+        guestClue({ data: { answers: intakeMessage(answers, picks, { fixes, confirmed }), guestId } }),
         wait(1500),
       ]);
       setClue(clue);
@@ -178,7 +180,7 @@ export function GuestIntake() {
   async function saveAndSignIn() {
     if (!clue) return;
     setError(null);
-    keepForSignIn({ answers, picks, fixes, confirmed: points ?? undefined, clue, picked });
+    keepForSignIn({ answers, picks, fixes, confirmed: points ?? undefined, clue, picked, guestId });
     const supabase = getSupabase();
     const result = await supabase?.auth.signInWithOAuth({
       provider: "google",

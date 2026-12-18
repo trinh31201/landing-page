@@ -16,6 +16,7 @@ import {
 } from "@elevenlabs/react";
 import { FileText, LoaderCircle, MessageSquare, Mic, MicOff, Phone, Plus } from "lucide-react";
 import { GuestStage } from "@/components/guest-talk";
+import { linkGuestIntake } from "@/lib/guest-intake";
 import { LoginButton } from "@/components/login-button";
 import { AGENT_ID, Composer, ORB_STYLE, OraAvatar, Orb } from "@/components/talk-parts";
 import {
@@ -388,6 +389,12 @@ function Thread({
     if (!kept) return;
     const supabase = getSupabase();
     if (supabase) void saveKeptIntake(supabase, kept);
+    const guestId = kept.guestId;
+    if (supabase && guestId)
+      void supabase.auth.getSession().then(({ data }) => {
+        const token = data.session?.access_token;
+        if (token) void linkGuestIntake({ data: { token, guestId } }).catch(() => {});
+      });
     if (messages.length === 0) send(keptMessage(kept));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
