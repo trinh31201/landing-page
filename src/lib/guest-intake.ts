@@ -45,6 +45,23 @@ export const guestClue = createServerFn({ method: "POST" })
     return { clue };
   });
 
+/** One welcome answer, saved as the guest taps Continue, so answers are kept even if they stop partway. */
+export const guestSaveAnswer = createServerFn({ method: "POST" })
+  .inputValidator(
+    z.object({
+      guestId: z.string().uuid(),
+      questionId: z.string().min(1).max(40),
+      question: z.string().trim().min(1).max(500),
+      answer: z.string().trim().min(1).max(4000),
+      step: z.number().int().min(1).max(50),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { saveGuestAnswer } = await import("./ora-guest.server");
+    await saveGuestAnswer(data);
+    return { ok: true };
+  });
+
 /** After a guest signs in: link the answers they gave as a guest to their account. */
 export const linkGuestIntake = createServerFn({ method: "POST" })
   .inputValidator(z.object({ token: z.string().min(1), guestId: z.string().uuid() }))

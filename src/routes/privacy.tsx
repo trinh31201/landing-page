@@ -28,7 +28,7 @@ function Privacy() {
           may store audio recordings of calls.
         </li>
         <li>
-          <b>Your answers to the welcome questions</b>, and the clue Ora finds, even if you don’t sign in. If you
+          <b>Your answers to the welcome questions</b>, and the clue Ora finds, even if you don’t sign in or don’t finish. If you
           sign in afterwards, we link them to your account.
         </li>
         <li>
