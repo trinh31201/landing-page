@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ChevronRight, Lightbulb, Mic, Volume2, VolumeX } from "lucide-react";
-import { guestClue, guestComment, guestSummary, guestTranscribe } from "@/lib/guest-intake";
+import { guestClue, guestComment, guestSaveAnswer, guestSummary, guestTranscribe } from "@/lib/guest-intake";
 import { useIntakeVoice, useTalk } from "@/lib/intake-voice";
 import {
   answerText,
@@ -402,6 +402,10 @@ export function GuestIntake() {
     });
 
   async function next() {
+    // Keep this answer for the founder, even if they stop before the end. Never blocks Continue.
+    void guestSaveAnswer({
+      data: { guestId, questionId: q.id, question: q.question, answer: text, step: INTAKE_QUESTIONS.indexOf(q) + 1 },
+    }).catch(() => {});
     if (last) {
       voice.stop();
       return void read();
