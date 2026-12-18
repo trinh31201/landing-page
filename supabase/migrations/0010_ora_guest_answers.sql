@@ -21,3 +21,5 @@ create index if not exists ora_guest_answers_created_idx on public.ora_guest_ans
 alter table public.ora_guest_answers enable row level security;
 -- No policies: browsers can't read or write this table, only the server.
 revoke all on public.ora_guest_answers from anon, authenticated;
+-- Newer Supabase projects don't grant new tables to the server's role automatically.
+grant select, insert, update, delete on public.ora_guest_answers to service_role;

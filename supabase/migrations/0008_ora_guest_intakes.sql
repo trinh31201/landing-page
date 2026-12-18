@@ -18,3 +18,5 @@ create index if not exists ora_guest_intakes_created_idx on public.ora_guest_int
 alter table public.ora_guest_intakes enable row level security;
 -- No policies: browsers can't read or write this table, only the server.
 revoke all on public.ora_guest_intakes from anon, authenticated;
+-- Newer Supabase projects don't grant new tables to the server's role automatically.
+grant select, insert, update, delete on public.ora_guest_intakes to service_role;
