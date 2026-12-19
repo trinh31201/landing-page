@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { localPath, useLang } from "@/lib/i18n";
 import { createPortal } from "react-dom";
 import { LogOut, Trash2, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
@@ -61,11 +62,54 @@ function Avatar({ user, size }: { user: User; size: string }) {
   );
 }
 
+/** Every word in the sign-in dialog and account menu, in English and Japanese. */
+const COPY = {
+  en: {
+    signInFailed: "Google sign-in didn’t start. Please try again.",
+    logIn: "Log in",
+    title: "Log in for a more personalized experience",
+    body: "Includes long-term memory, access to new features, and longer sessions.",
+    google: "Continue with Google",
+    agree: ["By continuing, you agree to Ora’s ", "Terms", " and ", "Privacy Policy", "."],
+    close: "Close",
+    deleteFailed: "We couldn’t delete your account. Please try again.",
+    account: "Account",
+    accountOf: (name: string) => `Account: ${name}`,
+    deleteWarning:
+      "This permanently deletes your conversations and everything Ora remembers about you. It can’t be undone.",
+    cancel: "Cancel",
+    deleting: "Deleting…",
+    delete: "Delete",
+    logOut: "Log out",
+    deleteAccount: "Delete account",
+  },
+  ja: {
+    signInFailed: "Googleでのログインを開始できませんでした。もう一度お試しください。",
+    logIn: "ログイン",
+    title: "ログインすると、あなたに合わせた体験ができます",
+    body: "長期の記憶、新機能、より長い会話が使えるようになります。",
+    google: "Googleで続ける",
+    agree: ["続けることで、Oraの", "利用規約", "と", "プライバシーポリシー", "に同意したものとみなされます。"],
+    close: "閉じる",
+    deleteFailed: "アカウントを削除できませんでした。もう一度お試しください。",
+    account: "アカウント",
+    accountOf: (name: string) => `アカウント：${name}`,
+    deleteWarning: "あなたの会話と、Oraが覚えているすべての情報が完全に削除されます。元に戻すことはできません。",
+    cancel: "キャンセル",
+    deleting: "削除しています…",
+    delete: "削除する",
+    logOut: "ログアウト",
+    deleteAccount: "アカウントを削除",
+  },
+};
+
 const secondaryClass =
   "inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-line text-sm font-medium text-ink hover:bg-ink/5";
 
 /** Centered login dialog: Continue with Google. The first login creates the account. */
 function LoginDialog({ onClose }: { onClose: () => void }) {
+  const lang = useLang();
+  const t = COPY[lang];
   const supabase = getSupabase()!;
   const [error, setError] = useState<string | null>(null);
 
@@ -75,11 +119,11 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
       provider: "google",
       options: { redirectTo: window.location.href.split("#")[0] },
     });
-    if (error) setError("Google sign-in didn’t start. Please try again.");
+    if (error) setError(t.signInFailed);
   }
 
   return (
-    <Modal label="Log in" onClose={onClose}>
+    <Modal label={t.logIn} closeLabel={t.close} onClose={onClose}>
       <img
         src="/ora-logo.png"
         alt=""
@@ -88,14 +132,14 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
         className="mx-auto size-12 object-contain"
       />
       <h2 className="mt-4 text-center font-display text-2xl font-semibold">
-        Log in for a more personalized experience
+        {t.title}
       </h2>
       <p className="mt-2 text-center text-sm text-muted">
-        Includes long-term memory, access to new features, and longer sessions.
+        {t.body}
       </p>
       <button type="button" onClick={google} className={`${secondaryClass} mt-6`}>
         <GoogleIcon />
-        Continue with Google
+        {t.google}
       </button>
       {error ? (
         <p role="alert" className="mt-4 text-center text-sm font-medium">
@@ -103,15 +147,15 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
         </p>
       ) : null}
       <p className="mt-6 text-center text-xs leading-relaxed text-muted">
-        By continuing, you agree to Ora’s{" "}
-        <a href="/terms" className="underline underline-offset-4">
-          Terms
-        </a>{" "}
-        and{" "}
-        <a href="/privacy" className="underline underline-offset-4">
-          Privacy Policy
+        {t.agree[0]}
+        <a href={localPath(lang, "/terms")} className="underline underline-offset-4">
+          {t.agree[1]}
         </a>
-        .
+        {t.agree[2]}
+        <a href={localPath(lang, "/privacy")} className="underline underline-offset-4">
+          {t.agree[3]}
+        </a>
+        {t.agree[4]}
       </p>
     </Modal>
   );
@@ -120,10 +164,12 @@ function LoginDialog({ onClose }: { onClose: () => void }) {
 /** A centered dialog over a dimmed page. Escape or a click outside closes it. */
 function Modal({
   label,
+  closeLabel = "Close",
   onClose,
   children,
 }: {
   label: string;
+  closeLabel?: string;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -156,7 +202,7 @@ function Modal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={closeLabel}
           className="absolute top-4 right-4 flex size-9 items-center justify-center rounded-full text-muted hover:bg-ink/5"
         >
           <X className="size-5" aria-hidden="true" />
@@ -170,6 +216,7 @@ function Modal({
 
 /** The signed-in menu: who you are, log out, and delete your account. */
 function AccountMenu({ user, onClose }: { user: User; onClose: () => void }) {
+  const t = COPY[useLang()];
   const supabase = getSupabase()!;
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -186,7 +233,7 @@ function AccountMenu({ user, onClose }: { user: User; onClose: () => void }) {
     const { error } = await supabase.rpc("delete_my_account");
     if (error) {
       setBusy(false);
-      setError("We couldn’t delete your account. Please try again.");
+      setError(t.deleteFailed);
       return;
     }
     await supabase.auth.signOut({ scope: "local" });
@@ -196,7 +243,7 @@ function AccountMenu({ user, onClose }: { user: User; onClose: () => void }) {
   return (
     <div
       role="menu"
-      aria-label="Account"
+      aria-label={t.account}
       className="absolute top-13 right-0 z-50 w-[min(18rem,calc(100vw-2.5rem))] rounded-2xl border border-line bg-bg p-2 text-ink shadow-[0_12px_32px_rgba(38,48,43,0.14)]"
     >
       <div className="flex items-center gap-3 px-3 py-3">
@@ -213,8 +260,7 @@ function AccountMenu({ user, onClose }: { user: User; onClose: () => void }) {
         <div className="px-3 py-3">
           <p className="font-medium">Delete your account?</p>
           <p className="mt-1 text-sm text-muted">
-            This permanently deletes your conversations and everything Ora remembers about you. It
-            can’t be undone.
+            {t.deleteWarning}
           </p>
           {error ? (
             <p role="alert" className="mt-2 text-sm font-medium">
@@ -228,7 +274,7 @@ function AccountMenu({ user, onClose }: { user: User; onClose: () => void }) {
               disabled={busy}
               className="h-10 flex-1 rounded-xl border border-line text-sm font-medium hover:bg-ink/5"
             >
-              Cancel
+              {t.cancel}
             </button>
             <button
               type="button"
@@ -236,7 +282,7 @@ function AccountMenu({ user, onClose }: { user: User; onClose: () => void }) {
               disabled={busy}
               className="h-10 flex-1 rounded-xl bg-[#C2413C] text-sm font-medium text-white hover:bg-[#a9372f] disabled:opacity-60"
             >
-              {busy ? "Deleting…" : "Delete"}
+              {busy ? t.deleting : t.delete}
             </button>
           </div>
         </div>
@@ -249,7 +295,7 @@ function AccountMenu({ user, onClose }: { user: User; onClose: () => void }) {
             className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm hover:bg-ink/5"
           >
             <LogOut className="size-4" aria-hidden="true" />
-            Log out
+            {t.logOut}
           </button>
           <button
             type="button"
@@ -258,7 +304,7 @@ function AccountMenu({ user, onClose }: { user: User; onClose: () => void }) {
             className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-[#C2413C] hover:bg-ink/5"
           >
             <Trash2 className="size-4" aria-hidden="true" />
-            Delete account
+            {t.deleteAccount}
           </button>
         </>
       )}
@@ -268,6 +314,7 @@ function AccountMenu({ user, onClose }: { user: User; onClose: () => void }) {
 
 /** "Log in" in the top right, or the signed-in user's picture. Optional: nothing on the site needs it. */
 export function LoginButton() {
+  const t = COPY[useLang()];
   const { ready, session } = useSupabaseSession();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -307,7 +354,7 @@ export function LoginButton() {
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-haspopup="menu"
-          aria-label={`Account: ${userName(user)}`}
+          aria-label={t.accountOf(userName(user))}
           className="flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <Avatar user={user} size="size-10" />
@@ -325,7 +372,7 @@ export function LoginButton() {
         aria-haspopup="dialog"
         className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-medium text-ink hover:bg-ink/5"
       >
-        Log in
+        {t.logIn}
       </button>
       {open ? <LoginDialog onClose={() => setOpen(false)} /> : null}
     </>

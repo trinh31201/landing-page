@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
+import { useLang } from "@/lib/i18n";
 
 // A dev copy of the agent can be used locally via VITE_ORA_AGENT_ID.
 export const AGENT_ID =
@@ -28,6 +29,7 @@ export function Composer({
   right?: ReactNode;
   placeholder: string;
 }) {
+  const lang = useLang();
   const [text, setText] = useState("");
 
   function submit(event?: FormEvent) {
@@ -74,7 +76,7 @@ export function Composer({
           <button
             type="submit"
             disabled={!ready}
-            aria-label="Send message"
+            aria-label={lang === "ja" ? "メッセージを送信" : "Send message"}
             className={`flex size-12 items-center justify-center rounded-full text-white transition-colors ${
               ready ? "bg-ink" : "bg-[#B5BBB8]"
             }`}

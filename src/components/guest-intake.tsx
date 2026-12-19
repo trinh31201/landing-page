@@ -12,17 +12,125 @@ import {
   type KeptIntake,
 } from "@/lib/intake";
 import { getSupabase } from "@/lib/supabase";
+import { localPath, useLang, type Lang } from "@/lib/i18n";
 
 type Step = "start" | number | "check" | "fix" | "reading" | "clue";
 
-const CARD_ROWS = [
-  "Your acne story",
-  "What’s helped before",
-  "When it was better",
-  "When it flares",
-  "Your skin right now",
-  "Why you’re here",
-];
+/** Every word on these screens, in English and Japanese. */
+const COPY = {
+  en: {
+    cardRows: [
+      "Your acne story",
+      "What’s helped before",
+      "When it was better",
+      "When it flares",
+      "Your skin right now",
+      "Why you’re here",
+    ],
+    didntCatch: "I didn’t catch that. Please try again, or type instead.",
+    couldntHear: "I couldn’t hear that just now. Please try again, or type instead.",
+    noMic: "I couldn’t use your microphone. Please allow it in your browser, or type instead.",
+    tooMany: "You’ve tried this a few times already. Please try again in an hour.",
+    noClue: "I couldn’t find your clue just now. Please try again.",
+    signInFailed: "Google sign-in didn’t start. Please try again.",
+    startTitle: "Let’s get to know your skin, so I can find your first clue.",
+    firstClue: "Your first clue",
+    quick: (n: number) => `${n} quick questions · about 3 minutes`,
+    letsGo: "Let’s go",
+    agree: ["By continuing, you agree to Ora’s ", "Terms", " and ", "Privacy Policy", "."],
+    gotInWay: "Something got in the way",
+    reading: "Reading your story…",
+    tryAgain: "Try again",
+    back: "Back",
+    heard: "Here’s what I heard.",
+    rightQ: "Did I get it right?",
+    oneMoment: "One moment…",
+    checking: "Checking your answers",
+    notRight: "What’s not quite right?",
+    fixHint: "Just tell me, and I’ll fix it before I look for your clue.",
+    typeOrTalk: "Type, or tap the mic to talk",
+    fixIt: "Done, fix it",
+    thatsMe: "Yes, that’s me",
+    notQuite: "Not quite",
+    firstGuess: "This is just a first guess. Let’s check together if it’s right for you.",
+    signIn: "Sign in with Google",
+    progress: "Progress",
+    question: (n: number, of: number) => `Question ${n} of ${of}`,
+    voiceOn: "Turn Ora’s voice on",
+    voiceOff: "Turn Ora’s voice off",
+    quickPicks: "Quick picks",
+    done: "Done",
+    continue: "Continue",
+    lookInstead: (title: string) => `${title}. Look at this clue instead.`,
+    standsOut: "Thank you. Here’s what stands out to me.",
+    yourFirstClue: "YOUR FIRST CLUE",
+    alsoPossible: "ALSO POSSIBLE",
+    tapOne: "Tap one to look at it instead.",
+    soundRight: "Does that sound right to you?",
+    yesReply: "Yes, I think so. Let’s find what to do about it.",
+    yes: "Yes, I think so",
+    notQuiteReply: "Not quite, let’s talk about it.",
+    notQuiteTalk: "Not quite, let’s talk",
+    stopTalk: "Stop and use what I said",
+    talkInstead: "Talk instead of typing",
+  },
+  ja: {
+    cardRows: ["これまでのニキビ", "効いたもの", "調子がよかった時期", "悪化するとき", "今の肌", "Oraを試す理由"],
+    didntCatch: "うまく聞き取れませんでした。もう一度話すか、文字で入力してください。",
+    couldntHear: "今は聞き取れませんでした。もう一度話すか、文字で入力してください。",
+    noMic: "マイクが使えませんでした。ブラウザでマイクを許可するか、文字で入力してください。",
+    tooMany: "何度か試していただいたようです。1時間ほどしてからもう一度お試しください。",
+    noClue: "今は手がかりを見つけられませんでした。もう一度お試しください。",
+    signInFailed: "Googleでのログインを開始できませんでした。もう一度お試しください。",
+    startTitle: "あなたの肌について教えてください。最初の手がかりを一緒に見つけます。",
+    firstClue: "最初の手がかり",
+    quick: (n: number) => `${n}つの簡単な質問`,
+    letsGo: "はじめる",
+    agree: ["続けることで、Oraの", "利用規約", "と", "プライバシーポリシー", "に同意したものとみなされます。"],
+    gotInWay: "うまくいきませんでした",
+    reading: "あなたの話を読んでいます…",
+    tryAgain: "もう一度試す",
+    back: "戻る",
+    heard: "こう受け取りました。",
+    rightQ: "合っていますか？",
+    oneMoment: "少々お待ちください…",
+    checking: "回答を確認しています",
+    notRight: "どこが違いますか？",
+    fixHint: "教えてもらえれば、手がかりを探す前に直します。",
+    typeOrTalk: "入力するか、マイクをタップして話してください",
+    fixIt: "これで直す",
+    thatsMe: "はい、合っています",
+    notQuite: "少し違う",
+    firstGuess: "これはまだ最初の推測です。あなたに当てはまるか、一緒に確かめましょう。",
+    signIn: "Googleでログイン",
+    progress: "進み具合",
+    question: (n: number, of: number) => `質問 ${n} / ${of}`,
+    voiceOn: "Oraの声をオンにする",
+    voiceOff: "Oraの声をオフにする",
+    quickPicks: "選択肢",
+    done: "完了",
+    continue: "次へ",
+    lookInstead: (title: string) => `${title}。こちらの手がかりを見る。`,
+    standsOut: "ありがとうございます。気になったことはこちらです。",
+    yourFirstClue: "最初の手がかり",
+    alsoPossible: "ほかに考えられること",
+    tapOne: "タップすると、こちらを見られます。",
+    soundRight: "当てはまりそうですか？",
+    yesReply: "はい、そう思います。どうしたらいいか一緒に考えたいです。",
+    yes: "はい、そう思います",
+    notQuiteReply: "少し違います。話して確かめたいです。",
+    notQuiteTalk: "少し違う、話したい",
+    stopTalk: "止めて、話した内容を使う",
+    talkInstead: "入力せずに話す",
+  },
+};
+type Copy = (typeof COPY)[Lang];
+
+/** A welcome question's words in the page's language. */
+const shown = (q: IntakeQuestion, lang: Lang) => (lang === "ja" ? q.ja : q);
+
+/** Ora saying a welcome question out loud: recorded once per language in public/intake. */
+const questionAudio = (id: string, lang: Lang) => (lang === "ja" ? `/intake/ja/${id}.mp3` : `/intake/${id}.mp3`);
 const BAR_WIDTHS = ["82%", "68%", "74%", "50%", "62%", "58%"];
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -35,6 +143,8 @@ const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve,
  * to sign in with Google, and the answers and clue go to Ora in their new account.
  */
 export function GuestIntake() {
+  const lang = useLang();
+  const t = COPY[lang];
   const [step, setStep] = useState<Step>("start");
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [picks, setPicks] = useState<Record<string, string[]>>({});
@@ -56,7 +166,7 @@ export function GuestIntake() {
   const requestComment = useCallback((q: IntakeQuestion, text: string) => {
     const previous = asked.current[q.id];
     if (previous?.text === text) return previous.ready;
-    const ready = guestComment({ data: { question: q.question, answer: text } })
+    const ready = guestComment({ data: { question: shown(q, lang).question, answer: text, lang } })
       .then(({ comment, audio }) =>
         setComments((all) => ({
           ...all,
@@ -66,7 +176,7 @@ export function GuestIntake() {
       .catch(() => setComments((all) => ({ ...all, [q.id]: { for: text, comment: null, audio: null } })));
     asked.current[q.id] = { text, ready };
     return ready;
-  }, []);
+  }, [lang]);
 
   // Write Ora's reaction while they're still typing, so Continue is usually instant.
   const typing = typeof step === "number" && step < INTAKE_QUESTIONS.length - 1 ? INTAKE_QUESTIONS[step] : null;
@@ -91,8 +201,8 @@ export function GuestIntake() {
     const before = step > 0 ? INTAKE_QUESTIONS[step - 1] : null;
     const said = before ? comments[before.id] : undefined;
     const fresh = before && said?.audio && said.for === answerText(picks[before.id], answers[before.id]);
-    voice.play([...(fresh && said?.audio ? [said.audio] : []), `/intake/${INTAKE_QUESTIONS[step].id}.mp3`]);
-  }, [step, comments, answers, picks, voice]);
+    voice.play([...(fresh && said?.audio ? [said.audio] : []), questionAudio(INTAKE_QUESTIONS[step].id, lang)]);
+  }, [step, comments, answers, picks, voice, lang]);
 
   // "Tap to talk": what they say is turned into text and added to the box, where they can fix it.
   const [talkStage, setTalkStage] = useState<"idle" | "recording" | "reading">("idle");
@@ -106,11 +216,11 @@ export function GuestIntake() {
       const recorded = await talk.stop();
       if (recorded?.audio) {
         try {
-          const { text } = await guestTranscribe({ data: recorded });
+          const { text } = await guestTranscribe({ data: { ...recorded, lang } });
           if (text) talkInto.current(text);
-          else setTalkError("I didn’t catch that. Please try again, or type instead.");
+          else setTalkError(t.didntCatch);
         } catch {
-          setTalkError("I couldn’t hear that just now. Please try again, or type instead.");
+          setTalkError(t.couldntHear);
         }
       }
       setTalkStage("idle");
@@ -124,13 +234,14 @@ export function GuestIntake() {
       await talk.start();
       setTalkStage("recording");
     } catch {
-      setTalkError("I couldn’t use your microphone. Please allow it in your browser, or type instead.");
+      setTalkError(t.noMic);
     }
   }
   const talking = talkStage !== "idle";
   const talkButton = (into: (text: string) => void) => (
     <>
       <TalkButton
+        t={t}
         stage={talkStage}
         onStart={() => void startTalking(into)}
         onStop={() => void finishRef.current()}
@@ -149,7 +260,9 @@ export function GuestIntake() {
     setPoints(null);
     setStep("check");
     try {
-      const { points } = await guestSummary({ data: { answers: intakeMessage(answers, picks, { fixes: withFixes }) } });
+      const { points } = await guestSummary({
+        data: { answers: intakeMessage(answers, picks, { fixes: withFixes }), lang },
+      });
       setPoints(points);
     } catch {
       // Without a summary, go straight to the clue.
@@ -162,7 +275,7 @@ export function GuestIntake() {
     setStep("reading");
     try {
       const [{ clue }] = await Promise.all([
-        guestClue({ data: { answers: intakeMessage(answers, picks, { fixes, confirmed }), guestId } }),
+        guestClue({ data: { answers: intakeMessage(answers, picks, { fixes, confirmed }), guestId, lang } }),
         wait(1500),
       ]);
       setClue(clue);
@@ -170,9 +283,7 @@ export function GuestIntake() {
       setStep("clue");
     } catch (e) {
       setError(
-        e instanceof Error && e.message.includes("Too many")
-          ? "You’ve tried this a few times already. Please try again in an hour."
-          : "I couldn’t find your clue just now. Please try again.",
+        e instanceof Error && e.message.includes("Too many") ? t.tooMany : t.noClue,
       );
     }
   }
@@ -186,7 +297,7 @@ export function GuestIntake() {
       provider: "google",
       options: { redirectTo: window.location.href.split("#")[0] },
     });
-    if (!supabase || result?.error) setError("Google sign-in didn’t start. Please try again.");
+    if (!supabase || result?.error) setError(t.signInFailed);
   }
 
   if (step === "start") {
@@ -194,10 +305,10 @@ export function GuestIntake() {
       <Screen>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <h1 className="mt-4 font-display text-3xl font-semibold leading-tight text-[#163049]">
-            Let’s get to know your skin, so I can find your first clue.
+            {t.startTitle}
           </h1>
           <div className="mt-6 flex flex-col gap-3.5 rounded-3xl bg-[#F3F8FD] p-5" aria-hidden="true">
-            {CARD_ROWS.map((label, i) => (
+            {t.cardRows.map((label, i) => (
               <div key={label}>
                 <p className="text-sm text-[#5B7189]">{label}</p>
                 <span className="mt-2 block h-2.5 rounded-full bg-[#D6E7F7]" style={{ width: BAR_WIDTHS[i] }} />
@@ -205,11 +316,11 @@ export function GuestIntake() {
             ))}
             <p className="mt-1 flex items-center gap-2.5 rounded-2xl bg-[#2D6DAE] px-4 py-3.5 font-bold text-white">
               <Lightbulb className="size-5" aria-hidden="true" />
-              Your first clue
+              {t.firstClue}
             </p>
           </div>
           <p className="mt-3 text-center text-sm text-[#5B7189]">
-            {INTAKE_QUESTIONS.length} quick questions · about 3 minutes
+            {t.quick(INTAKE_QUESTIONS.length)}
           </p>
         </div>
         <Footer>
@@ -217,23 +328,23 @@ export function GuestIntake() {
             onClick={() => {
               // Start Ora's voice from this tap, so the browser lets it play on the next screens.
               spoken.current = 0;
-              voice.play([`/intake/${INTAKE_QUESTIONS[0].id}.mp3`]);
+              voice.play([questionAudio(INTAKE_QUESTIONS[0].id, lang)]);
               setStep(0);
             }}
           >
-            Let’s go
+            {t.letsGo}
           </Button>
           {/* New tab, so this page stays open. */}
           <p className="text-center text-xs leading-relaxed text-[#5B7189]">
-            By continuing, you agree to Ora’s{" "}
-            <a href="/terms" target="_blank" rel="noopener" className="underline underline-offset-4">
-              Terms
-            </a>{" "}
-            and{" "}
-            <a href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-4">
-              Privacy Policy
+            {t.agree[0]}
+            <a href={localPath(lang, "/terms")} target="_blank" rel="noopener" className="underline underline-offset-4">
+              {t.agree[1]}
             </a>
-            .
+            {t.agree[2]}
+            <a href={localPath(lang, "/privacy")} target="_blank" rel="noopener" className="underline underline-offset-4">
+              {t.agree[3]}
+            </a>
+            {t.agree[4]}
           </p>
         </Footer>
       </Screen>
@@ -249,7 +360,7 @@ export function GuestIntake() {
           <img src="/ora-logo.png" alt="" width={72} height={72} className="relative size-18 object-contain" />
         </span>
         <p className="mt-8 font-display text-2xl font-semibold text-[#163049]" role="status">
-          {error ? "Something got in the way" : "Reading your story…"}
+          {error ? t.gotInWay : t.reading}
         </p>
         {error ? (
           <>
@@ -257,9 +368,9 @@ export function GuestIntake() {
               {error}
             </p>
             <div className="mt-6 flex w-full max-w-sm flex-col gap-2.5">
-              <Button onClick={() => void findClue(points ?? undefined)}>Try again</Button>
+              <Button onClick={() => void findClue(points ?? undefined)}>{t.tryAgain}</Button>
               <Button kind="soft" onClick={() => setStep("check")}>
-                Back
+                {t.back}
               </Button>
             </div>
           </>
@@ -272,9 +383,9 @@ export function GuestIntake() {
     const fixing = step === "fix";
     const heard = (
       <>
-        <h1 className="mt-6 font-display text-3xl font-semibold leading-tight text-[#163049]">Here’s what I heard.</h1>
+        <h1 className="mt-6 font-display text-3xl font-semibold leading-tight text-[#163049]">{t.heard}</h1>
         <p className="mt-2.5 text-base leading-relaxed text-[#3E5873]">
-          {points ? "Did I get it right?" : "One moment…"}
+          {points ? t.rightQ : t.oneMoment}
         </p>
         <div className="mt-5 rounded-3xl bg-[#F3F8FD] px-5 py-2" aria-busy={!points}>
           {points
@@ -300,23 +411,24 @@ export function GuestIntake() {
         <TopBar
           onBack={() => (fixing ? setStep("check") : setStep(INTAKE_QUESTIONS.length - 1))}
           progress={<Segments full={2} half />}
-          label="Checking your answers"
+          label={t.checking}
+          backLabel={t.back}
         />
         <div className="min-h-0 flex-1 overflow-y-auto">
           {heard}
           {fixing ? (
             <>
               <label htmlFor="intake-fix" className="mt-8 block font-display text-2xl font-semibold text-[#163049]">
-                What’s not quite right?
+                {t.notRight}
               </label>
               <p className="mt-2 text-base leading-relaxed text-[#3E5873]">
-                Just tell me, and I’ll fix it before I look for your clue.
+                {t.fixHint}
               </p>
               <textarea
                 id="intake-fix"
                 value={fixText}
                 onChange={(event) => setFixText(event.target.value)}
-                placeholder="Type, or tap the mic to talk"
+                placeholder={t.typeOrTalk}
                 rows={4}
                 className="mt-4 w-full resize-none rounded-3xl bg-[#F3F8FD] p-4 text-lg leading-relaxed text-[#163049] placeholder:text-[#5B7189] focus:outline-2 focus:outline-[#2D6DAE]"
               />
@@ -335,12 +447,12 @@ export function GuestIntake() {
                 void read(all);
               }}
             >
-              Done, fix it
+              {t.fixIt}
             </Button>
           ) : (
             <>
               <Button disabled={!points} onClick={() => void findClue(points ?? undefined)}>
-                Yes, that’s me
+                {t.thatsMe}
               </Button>
               <Button
                 kind="soft"
@@ -350,7 +462,7 @@ export function GuestIntake() {
                   setStep("fix");
                 }}
               >
-                Not quite
+                {t.notQuite}
               </Button>
             </>
           )}
@@ -363,6 +475,7 @@ export function GuestIntake() {
     if (!clue) return null;
     return (
       <ClueScreen
+        t={t}
         clue={clue}
         onChange={(next) => {
           setClue(next);
@@ -371,9 +484,9 @@ export function GuestIntake() {
         onBack={() => setStep("check")}
       >
         <p className="mb-1 text-center font-display text-xl font-semibold leading-snug text-[#163049]">
-          This is just a first guess. Let’s check together if it’s right for you.
+          {t.firstGuess}
         </p>
-        <Button onClick={() => void saveAndSignIn()}>Sign in with Google</Button>
+        <Button onClick={() => void saveAndSignIn()}>{t.signIn}</Button>
         {error ? (
           <p role="alert" className="text-center text-sm font-medium text-[#163049]">
             {error}
@@ -384,6 +497,7 @@ export function GuestIntake() {
   }
 
   const q = INTAKE_QUESTIONS[step];
+  const words = shown(q, lang);
   const answer = answers[q.id] ?? "";
   const chosen = picks[q.id] ?? [];
   const text = answerText(chosen, answer);
@@ -427,19 +541,20 @@ export function GuestIntake() {
             aria-valuemin={0}
             aria-valuemax={INTAKE_QUESTIONS.length}
             aria-valuenow={step + 1}
-            aria-label="Progress"
+            aria-label={t.progress}
           >
             {INTAKE_QUESTIONS.map((item, i) => (
               <span key={item.id} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-[#2D6DAE]" : "bg-[#D6E7F7]"}`} />
             ))}
           </div>
         }
-        label={`Question ${step + 1} of ${INTAKE_QUESTIONS.length}`}
+        label={t.question(step + 1, INTAKE_QUESTIONS.length)}
+        backLabel={t.back}
         right={
           <button
             type="button"
             onClick={() => voice.setMuted(!voice.muted)}
-            aria-label={voice.muted ? "Turn Ora’s voice on" : "Turn Ora’s voice off"}
+            aria-label={voice.muted ? t.voiceOn : t.voiceOff}
             aria-pressed={voice.muted}
             className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#EAF3FC] text-[#163049] hover:bg-[#D6E7F7]"
           >
@@ -450,22 +565,22 @@ export function GuestIntake() {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <label htmlFor={inputId} className="mt-6 block font-display text-3xl font-semibold leading-tight text-[#163049]">
           {reaction ? `${reaction} ` : ""}
-          {q.question}
+          {words.question}
         </label>
-        <p className="mt-2.5 text-base leading-relaxed text-[#3E5873]">{q.hint}</p>
+        <p className="mt-2.5 text-base leading-relaxed text-[#3E5873]">{words.hint}</p>
         <textarea
           id={inputId}
           key={q.id}
           value={answer}
           onChange={(event) => setAnswers((all) => ({ ...all, [q.id]: event.target.value }))}
-          placeholder="Type, or tap the mic to talk"
-          rows={q.options ? 3 : 5}
+          placeholder={t.typeOrTalk}
+          rows={words.options ? 3 : 5}
           className="mt-5 w-full resize-none rounded-3xl bg-[#F3F8FD] p-4 text-lg leading-relaxed text-[#163049] placeholder:text-[#5B7189] focus:outline-2 focus:outline-[#2D6DAE]"
         />
         {talkButton((said) => setAnswers((all) => ({ ...all, [q.id]: addTo(all[q.id] ?? "", said) })))}
-        {q.options ? (
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick picks">
-            {q.options.map((option) => {
+        {words.options ? (
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={t.quickPicks}>
+            {words.options.map((option) => {
               const on = chosen.includes(option);
               return (
                 <button
@@ -486,7 +601,7 @@ export function GuestIntake() {
       </div>
       <Footer>
         <Button disabled={!text || advancing || talking} onClick={() => void next()}>
-          {advancing ? "…" : last ? "Done" : "Continue"}
+          {advancing ? "…" : last ? t.done : t.continue}
         </Button>
       </Footer>
     </Screen>
@@ -504,11 +619,13 @@ function swapClue(clue: FirstClue, i: number): FirstClue | null {
 
 /** The clue card, with the footer given as children. */
 function ClueScreen({
+  t,
   clue,
   onChange,
   onBack,
   children,
 }: {
+  t: Copy;
   clue: FirstClue;
   onChange: (clue: FirstClue) => void;
   onBack?: () => void;
@@ -516,13 +633,13 @@ function ClueScreen({
 }) {
   return (
     <Screen>
-      <TopBar onBack={onBack} progress={<Segments full={3} />} label="Your first clue" />
+      <TopBar onBack={onBack} progress={<Segments full={3} />} label={t.firstClue} backLabel={t.back} />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <p className="mt-6 text-lg text-[#3E5873]">Thank you. Here’s what stands out to me.</p>
+        <p className="mt-6 text-lg text-[#3E5873]">{t.standsOut}</p>
         <div className="mt-4 rounded-[1.75rem] bg-[#2D6DAE] p-6 text-white">
           <p className="flex items-center gap-1.5 text-[13px] font-bold tracking-wider text-[#D6E7F7]">
             <Lightbulb className="size-3.5" aria-hidden="true" />
-            YOUR FIRST CLUE
+            {t.yourFirstClue}
           </p>
           <h1 className="mt-2 font-display text-[1.7rem] font-bold leading-tight">{clue.title}</h1>
           {clue.quote ? (
@@ -533,7 +650,7 @@ function ClueScreen({
           <p className="mt-4 leading-relaxed">{clue.why}</p>
           {clue.others?.length ? (
             <div className="mt-5 border-t border-white/25 pt-4">
-              <p className="text-[13px] font-bold tracking-wider text-[#D6E7F7]">ALSO POSSIBLE</p>
+              <p className="text-[13px] font-bold tracking-wider text-[#D6E7F7]">{t.alsoPossible}</p>
               {clue.others.map((other, i) => (
                 <button
                   key={other.title}
@@ -542,14 +659,14 @@ function ClueScreen({
                     const next = swapClue(clue, i);
                     if (next) onChange(next);
                   }}
-                  aria-label={`${other.title}. Look at this clue instead.`}
+                  aria-label={t.lookInstead(other.title)}
                   className="mt-2 flex min-h-12 w-full items-center gap-2.5 rounded-2xl bg-white/15 px-4 py-3 text-left font-semibold hover:bg-white/25"
                 >
                   <span className="flex-1">{other.title}</span>
                   <ChevronRight className="size-4.5 shrink-0" aria-hidden="true" />
                 </button>
               ))}
-              <p className="mt-2.5 text-[13px] text-[#D6E7F7]">Tap one to look at it instead.</p>
+              <p className="mt-2.5 text-[13px] text-[#D6E7F7]">{t.tapOne}</p>
             </div>
           ) : null}
         </div>
@@ -564,22 +681,24 @@ function ClueScreen({
  * opens the chat, where their answers, clue and reply go to Ora as the first message.
  */
 export function SignedInClue({ kept, onDone }: { kept: KeptIntake; onDone: (kept: KeptIntake) => void }) {
+  const t = COPY[useLang()];
   const [clue, setClue] = useState(kept.clue);
   const [picked, setPicked] = useState(Boolean(kept.picked));
   if (!clue) return null;
   const reply = (text: string) => onDone({ ...kept, clue, picked, reply: text });
   return (
     <ClueScreen
+      t={t}
       clue={clue}
       onChange={(next) => {
         setClue(next);
         setPicked(true);
       }}
     >
-      <p className="mb-1 text-center text-lg font-semibold text-[#163049]">Does that sound right to you?</p>
-      <Button onClick={() => reply("Yes, I think so. Let’s find what to do about it.")}>Yes, I think so</Button>
-      <Button kind="soft" onClick={() => reply("Not quite, let’s talk about it.")}>
-        Not quite, let’s talk
+      <p className="mb-1 text-center text-lg font-semibold text-[#163049]">{t.soundRight}</p>
+      <Button onClick={() => reply(t.yesReply)}>{t.yes}</Button>
+      <Button kind="soft" onClick={() => reply(t.notQuiteReply)}>
+        {t.notQuiteTalk}
       </Button>
     </ClueScreen>
   );
@@ -597,11 +716,13 @@ function TopBar({
   onBack,
   progress,
   label,
+  backLabel = "Back",
   right,
 }: {
   onBack?: () => void;
   progress: ReactNode;
   label: string;
+  backLabel?: string;
   right?: ReactNode;
 }) {
   return (
@@ -610,7 +731,7 @@ function TopBar({
         <button
           type="button"
           onClick={onBack}
-          aria-label="Back"
+          aria-label={backLabel}
           className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#EAF3FC] text-[#163049] hover:bg-[#D6E7F7]"
         >
           <ArrowLeft className="size-5" aria-hidden="true" />
@@ -627,16 +748,18 @@ function TopBar({
 
 /** The round blue microphone button: tap to start talking, tap again when done. */
 function TalkButton({
+  t,
   stage,
   onStart,
   onStop,
 }: {
+  t: Copy;
   stage: "idle" | "recording" | "reading";
   onStart: () => void;
   onStop: () => void;
 }) {
   const label =
-    stage === "recording" ? "Stop and use what I said" : stage === "reading" ? "One moment…" : "Talk instead of typing";
+    stage === "recording" ? t.stopTalk : stage === "reading" ? t.oneMoment : t.talkInstead;
   return (
     <button
       type="button"

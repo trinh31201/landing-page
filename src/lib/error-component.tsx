@@ -1,12 +1,16 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
+import { pageLang } from "@/lib/i18n";
 
-const FALLBACK_MESSAGE = "An unexpected error occurred. Try reloading the page.";
+const FALLBACK_MESSAGE = {
+  en: "An unexpected error occurred. Try reloading the page.",
+  ja: "予期しないエラーが発生しました。ページを再読み込みしてください。",
+};
 
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   if (typeof error === "string" && error) return error;
-  return FALLBACK_MESSAGE;
+  return FALLBACK_MESSAGE[pageLang()];
 }
 
 export function AppErrorComponent({ error }: ErrorComponentProps) {
@@ -20,7 +24,7 @@ export function AppErrorComponent({ error }: ErrorComponentProps) {
       <span className="text-red-500" aria-hidden="true">
         <TriangleAlert className="size-10" strokeWidth={2} />
       </span>
-      <h1 className="text-lg font-semibold">Something went wrong</h1>
+      <h1 className="text-lg font-semibold">{pageLang() === "ja" ? "問題が発生しました" : "Something went wrong"}</h1>
       <p className="max-w-md text-sm break-words text-zinc-500 dark:text-zinc-400">
         {errorMessage(error)}
       </p>

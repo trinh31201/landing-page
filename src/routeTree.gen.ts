@@ -13,6 +13,10 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as TalkRouteImport } from './routes/talk'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as JaIndexRouteImport } from './routes/ja/index'
+import { Route as JaPrivacyRouteImport } from './routes/ja/privacy'
+import { Route as JaTalkRouteImport } from './routes/ja/talk'
+import { Route as JaTermsRouteImport } from './routes/ja/terms'
 import { Route as ApiOraActionRouteImport } from './routes/api/ora.$action'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +39,26 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JaIndexRoute = JaIndexRouteImport.update({
+  id: '/ja/',
+  path: '/ja/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JaPrivacyRoute = JaPrivacyRouteImport.update({
+  id: '/ja/privacy',
+  path: '/ja/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JaTalkRoute = JaTalkRouteImport.update({
+  id: '/ja/talk',
+  path: '/ja/talk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JaTermsRoute = JaTermsRouteImport.update({
+  id: '/ja/terms',
+  path: '/ja/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOraActionRoute = ApiOraActionRouteImport.update({
   id: '/api/ora/$action',
   path: '/api/ora/$action',
@@ -46,6 +70,10 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/talk': typeof TalkRoute
   '/terms': typeof TermsRoute
+  '/ja/privacy': typeof JaPrivacyRoute
+  '/ja/talk': typeof JaTalkRoute
+  '/ja/terms': typeof JaTermsRoute
+  '/ja/': typeof JaIndexRoute
   '/api/ora/$action': typeof ApiOraActionRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +81,10 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/talk': typeof TalkRoute
   '/terms': typeof TermsRoute
+  '/ja/privacy': typeof JaPrivacyRoute
+  '/ja/talk': typeof JaTalkRoute
+  '/ja/terms': typeof JaTermsRoute
+  '/ja': typeof JaIndexRoute
   '/api/ora/$action': typeof ApiOraActionRoute
 }
 export interface FileRoutesById {
@@ -61,14 +93,46 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/talk': typeof TalkRoute
   '/terms': typeof TermsRoute
+  '/ja/privacy': typeof JaPrivacyRoute
+  '/ja/talk': typeof JaTalkRoute
+  '/ja/terms': typeof JaTermsRoute
+  '/ja/': typeof JaIndexRoute
   '/api/ora/$action': typeof ApiOraActionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/privacy' | '/talk' | '/terms' | '/api/ora/$action'
+  fullPaths:
+    | '/'
+    | '/privacy'
+    | '/talk'
+    | '/terms'
+    | '/ja/privacy'
+    | '/ja/talk'
+    | '/ja/terms'
+    | '/ja/'
+    | '/api/ora/$action'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/privacy' | '/talk' | '/terms' | '/api/ora/$action'
-  id: '__root__' | '/' | '/privacy' | '/talk' | '/terms' | '/api/ora/$action'
+  to:
+    | '/'
+    | '/privacy'
+    | '/talk'
+    | '/terms'
+    | '/ja/privacy'
+    | '/ja/talk'
+    | '/ja/terms'
+    | '/ja'
+    | '/api/ora/$action'
+  id:
+    | '__root__'
+    | '/'
+    | '/privacy'
+    | '/talk'
+    | '/terms'
+    | '/ja/privacy'
+    | '/ja/talk'
+    | '/ja/terms'
+    | '/ja/'
+    | '/api/ora/$action'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,6 +140,10 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   TalkRoute: typeof TalkRoute
   TermsRoute: typeof TermsRoute
+  JaPrivacyRoute: typeof JaPrivacyRoute
+  JaTalkRoute: typeof JaTalkRoute
+  JaTermsRoute: typeof JaTermsRoute
+  JaIndexRoute: typeof JaIndexRoute
   ApiOraActionRoute: typeof ApiOraActionRoute
 }
 
@@ -109,6 +177,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ja/': {
+      id: '/ja/'
+      path: '/ja'
+      fullPath: '/ja/'
+      preLoaderRoute: typeof JaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ja/privacy': {
+      id: '/ja/privacy'
+      path: '/ja/privacy'
+      fullPath: '/ja/privacy'
+      preLoaderRoute: typeof JaPrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ja/talk': {
+      id: '/ja/talk'
+      path: '/ja/talk'
+      fullPath: '/ja/talk'
+      preLoaderRoute: typeof JaTalkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ja/terms': {
+      id: '/ja/terms'
+      path: '/ja/terms'
+      fullPath: '/ja/terms'
+      preLoaderRoute: typeof JaTermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/ora/$action': {
       id: '/api/ora/$action'
       path: '/api/ora/$action'
@@ -124,6 +220,10 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   TalkRoute: TalkRoute,
   TermsRoute: TermsRoute,
+  JaPrivacyRoute: JaPrivacyRoute,
+  JaTalkRoute: JaTalkRoute,
+  JaTermsRoute: JaTermsRoute,
+  JaIndexRoute: JaIndexRoute,
   ApiOraActionRoute: ApiOraActionRoute,
 }
 export const routeTree = rootRouteImport

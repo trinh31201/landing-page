@@ -1,4 +1,5 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { useLang } from "@/lib/i18n";
 import { Analytics } from "@vercel/analytics/react";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
@@ -39,8 +40,13 @@ export const Route = createRootRoute({
     ],
     scripts: [{ children: THEME_SCRIPT }],
   }),
-  component: () => (
-    <html lang="en" suppressHydrationWarning>
+  component: RootDocument,
+});
+
+function RootDocument() {
+  const lang = useLang();
+  return (
+    <html lang={lang} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
@@ -53,5 +59,5 @@ export const Route = createRootRoute({
         <Analytics />
       </body>
     </html>
-  ),
-});
+  );
+}

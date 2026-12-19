@@ -4,6 +4,14 @@ import { z } from "zod";
 import { env } from "./env.server";
 import { canMerge } from "./ora-merge.server";
 
+type Lang = "en" | "ja";
+
+/** Added to a system prompt for people using the Japanese site. */
+const IN_JAPANESE = `
+
+Write everything for the person in natural, warm Japanese (です/ます form), even if parts of their answers are in English. Keep medicine and product names as they wrote them.`;
+const inLang = (system: string, lang?: Lang) => (lang === "ja" ? system + IN_JAPANESE : system);
+
 const IntakeSummary = z.object({
   points: z.array(z.string()).min(1).max(3),
 });
@@ -19,7 +27,7 @@ Sum up what you heard in 3 short points (fewer only if they said very little), s
 - Keep their words for medicines and products.`;
 
 /** Ora's short "Here's what I heard" points for a new person's welcome answers. */
-export async function summarizeIntake(answers: string): Promise<string[]> {
+export async function summarizeIntake(answers: string, lang?: Lang): Promise<string[]> {
   if (!canMerge()) throw new Error("Summaries aren't set up.");
   const client = new Anthropic();
   const response = await client.beta.messages.parse({
@@ -28,7 +36,7 @@ export async function summarizeIntake(answers: string): Promise<string[]> {
     output_config: { effort: "low", format: betaZodOutputFormat(IntakeSummary) },
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    system: SYSTEM,
+    system: inLang(SYSTEM, lang),
     messages: [{ role: "user", content: `<answers>\n${answers}\n</answers>` }],
   });
   if (response.stop_reason === "refusal" || !response.parsed_output) {
@@ -60,7 +68,7 @@ Rules:
 - Talk to them: "you" and "your". Everyday words, warm and plain. No markdown.`;
 
 /** Ora's first clue for a new person, from their welcome answers and the summary they confirmed. */
-export async function firstClue(answers: string): Promise<FirstClue> {
+export async function firstClue(answers: string, lang?: Lang): Promise<FirstClue> {
   if (!canMerge()) throw new Error("Clues aren't set up.");
   const client = new Anthropic();
   const response = await client.beta.messages.parse({
@@ -69,7 +77,7 @@ export async function firstClue(answers: string): Promise<FirstClue> {
     output_config: { effort: "medium", format: betaZodOutputFormat(FirstClue) },
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    system: CLUE_SYSTEM,
+    system: inLang(CLUE_SYSTEM, lang),
     messages: [{ role: "user", content: `<answers>\n${answers}\n</answers>` }],
   });
   if (response.stop_reason === "refusal" || !response.parsed_output) {
@@ -96,7 +104,7 @@ They just answered one. Write one short, warm sentence reacting to what they sai
 - If the answer is unclear or not about their skin, just thank them kindly.`;
 
 /** Ora's one-sentence reaction to a welcome answer, shown before the next question. */
-export async function commentOnAnswer(question: string, answer: string): Promise<string> {
+export async function commentOnAnswer(question: string, answer: string, lang?: Lang): Promise<string> {
   if (!canMerge()) throw new Error("Comments aren't set up.");
   const client = new Anthropic();
   const response = await client.messages.create({
@@ -104,7 +112,7 @@ export async function commentOnAnswer(question: string, answer: string): Promise
     max_tokens: 200,
     thinking: { type: "disabled" },
     output_config: { effort: "low" },
-    system: COMMENT_SYSTEM,
+    system: inLang(COMMENT_SYSTEM, lang),
     messages: [
       {
         role: "user",
@@ -123,14 +131,16 @@ export async function commentOnAnswer(question: string, answer: string): Promise
 
 /** Ora's voice and settings, the same as the ElevenLabs agent uses. */
 const ORA_VOICE_ID = "l4Coq6695JDX9xtLqXDE";
+/** Ora's Japanese voice, the same as the agent's Japanese preset. */
+const ORA_VOICE_ID_JA = "pdJqk51tDVoes2IzwOyU";
 const ORA_VOICE_MODEL = "eleven_v4_turbo";
 
 /** Ora's voice saying a welcome question (and its reaction to the last answer), as base64 MP3. */
-export async function speakIntake(text: string): Promise<string> {
+export async function speakIntake(text: string, lang?: Lang): Promise<string> {
   const key = env("ELEVENLABS_API_KEY");
   if (!key) throw new Error("ELEVENLABS_API_KEY is not set on the server.");
   const response = await fetch(
-    `https://api.elevenlabs.io/v1/text-to-speech/${ORA_VOICE_ID}?output_format=mp3_44100_64`,
+    `https://api.elevenlabs.io/v1/text-to-speech/${lang === "ja" ? ORA_VOICE_ID_JA : ORA_VOICE_ID}?output_format=mp3_44100_64`,
     {
       method: "POST",
       headers: { "xi-api-key": key, "content-type": "application/json" },
@@ -146,12 +156,13 @@ export async function speakIntake(text: string): Promise<string> {
 }
 
 /** What the person said in a short recording (base64 audio), using ElevenLabs speech to text. */
-export async function transcribeIntake(audio: string, type: string): Promise<string> {
+export async function transcribeIntake(audio: string, type: string, lang?: Lang): Promise<string> {
   const key = env("ELEVENLABS_API_KEY");
   if (!key) throw new Error("ELEVENLABS_API_KEY is not set on the server.");
   const form = new FormData();
   form.append("model_id", "scribe_v2");
   form.append("tag_audio_events", "false");
+  if (lang === "ja") form.append("language_code", "jpn");
   // Name the file for its format: the app sends m4a, browsers usually webm (Chrome) or mp4 (Safari).
   const extension = type.includes("webm") ? "webm" : type.includes("ogg") ? "ogg" : type.includes("wav") ? "wav" : "m4a";
   form.append("file", new Blob([Buffer.from(audio, "base64")], { type }), `recording.${extension}`);

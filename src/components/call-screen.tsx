@@ -38,6 +38,69 @@ import { loadMessages, saveMessage, type ChatMessage } from "@/lib/ora-messages"
 import { keepForSignIn, keptMessage, peekKeptAnswers, saveKeptIntake, takeKeptAnswers } from "@/lib/intake";
 import { SignedInClue } from "@/components/guest-intake";
 import { getSupabase, useSupabaseSession } from "@/lib/supabase";
+import { localPath, useLang, type Lang } from "@/lib/i18n";
+
+/** Every word on the chat screen, in English and Japanese. */
+const COPY = {
+  en: {
+    home: "Ora, home",
+    today: "Today",
+    yesterday: "Yesterday",
+    typing: "Ora is typing",
+    photo: (name: string) => `Photo: ${name}`,
+    loading: "Loading…",
+    loadEarlier: "Load earlier messages",
+    noCall: "We couldn’t start talking. Please allow microphone access in your browser and try again.",
+    noReach: "We couldn’t reach Ora. Please try again.",
+    fileFailed: "That file didn’t send. Please try again.",
+    callStarted: (time: string) => `Call started · ${time}`,
+    connecting: "Connecting…",
+    unmute: "Unmute",
+    mute: "Mute",
+    sendFile: "Send a photo or file",
+    switchToChat: "Switch to chat",
+    talkVoice: "Talk to Ora with your voice",
+    typeMessage: "Type a message",
+    startChat: "Send a message to start a chat",
+    mistakes: "Ora can make mistakes. Always double-check info.",
+    loadFailed: "We couldn’t load your messages. Please reload the page.",
+    saveFailed: "A message didn’t save. Check your connection.",
+    wrong: "Something went wrong. Please try again.",
+  },
+  ja: {
+    home: "Ora ホーム",
+    today: "今日",
+    yesterday: "昨日",
+    typing: "Oraが入力中",
+    photo: (name: string) => `写真：${name}`,
+    loading: "読み込み中…",
+    loadEarlier: "以前のメッセージを読み込む",
+    noCall: "通話を始められませんでした。ブラウザでマイクを許可してから、もう一度お試しください。",
+    noReach: "Oraにつながりませんでした。もう一度お試しください。",
+    fileFailed: "ファイルを送れませんでした。もう一度お試しください。",
+    callStarted: (time: string) => `通話中 · ${time}`,
+    connecting: "接続しています…",
+    unmute: "ミュートを解除",
+    mute: "ミュート",
+    sendFile: "写真やファイルを送る",
+    switchToChat: "チャットに切り替える",
+    talkVoice: "声でOraと話す",
+    typeMessage: "メッセージを入力",
+    startChat: "メッセージを送ってチャットを始める",
+    mistakes: "Oraは間違えることがあります。大事な情報は必ず確認してください。",
+    loadFailed: "メッセージを読み込めませんでした。ページを再読み込みしてください。",
+    saveFailed: "メッセージを保存できませんでした。接続を確認してください。",
+    wrong: "問題が発生しました。もう一度お試しください。",
+  },
+};
+
+/** Ora's first words in a brand-new Japanese voice conversation. */
+function japaneseGreeting(variables: OraVariables) {
+  const name = variables.user_name && variables.user_name !== "unknown" ? variables.user_name : "";
+  if (variables.returning_user === "yes")
+    return `${name ? `${name}さん、` : ""}おかえりなさい。前回話してから、肌に何か変化はありましたか？`;
+  return `こんにちは${name ? `、${name}さん` : ""}。AIニキビコーチのOraです。ニキビについて気づいたことを教えてください。`;
+}
 
 type Mode = "chat" | "call";
 
@@ -48,9 +111,10 @@ const LOGGED_IN_MAX_SECONDS = 30 * 60;
 const GROUP_GAP_MS = 5 * 60 * 1000;
 
 function TopBar() {
+  const lang = useLang();
   return (
     <header className="relative flex h-16 items-center justify-between px-5 sm:px-8">
-      <a href="/" className="inline-flex items-center gap-2 rounded-xl" aria-label="Ora, home">
+      <a href={localPath(lang, "/")} className="inline-flex items-center gap-2 rounded-xl" aria-label={COPY[lang].home}>
         <img src="/ora-logo.png" alt="" width={32} height={32} className="size-8 object-contain" />
         <span className="font-display text-lg font-semibold tracking-tight text-ink">Ora</span>
       </a>
@@ -65,14 +129,14 @@ function dayKey(iso: string) {
 }
 
 /** "Today", "Yesterday", "Mon, Dec 1", or "Mon, Dec 1, 2025" for other years. */
-function dayLabel(iso: string) {
+function dayLabel(iso: string, lang: Lang) {
   const d = new Date(iso);
   const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
-  if (dayKey(iso) === dayKey(today.toISOString())) return "Today";
-  if (dayKey(iso) === dayKey(yesterday.toISOString())) return "Yesterday";
-  return d.toLocaleDateString(undefined, {
+  if (dayKey(iso) === dayKey(today.toISOString())) return COPY[lang].today;
+  if (dayKey(iso) === dayKey(yesterday.toISOString())) return COPY[lang].yesterday;
+  return d.toLocaleDateString(lang === "ja" ? "ja-JP" : undefined, {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -105,7 +169,7 @@ function formatTime(total: number) {
 
 function TypingDots() {
   return (
-    <div className="flex items-start gap-4" role="status" aria-label="Ora is typing">
+    <div className="flex items-start gap-4" role="status" aria-label={COPY[useLang()].typing}>
       <OraAvatar />
       <span className="mt-3 flex gap-1.5">
         {[0, 150, 300].map((delay) => (
@@ -123,6 +187,7 @@ function TypingDots() {
 /** A sent photo (as a thumbnail) or file (as a chip). Clicking opens it in a new tab. */
 function AttachmentView({ attachment }: { attachment: Attachment }) {
   const [url, setUrl] = useState<string | null>(null);
+  const t = COPY[useLang()];
   const isImage = attachment.type.startsWith("image/");
 
   useEffect(() => {
@@ -141,7 +206,7 @@ function AttachmentView({ attachment }: { attachment: Attachment }) {
         href={url ?? undefined}
         target="_blank"
         rel="noreferrer"
-        aria-label={`Photo: ${attachment.name}`}
+        aria-label={t.photo(attachment.name)}
         className="block size-52 overflow-hidden rounded-[1.25rem] bg-[#F3F3F3]"
       >
         {url ? <img src={url} alt="" className="size-full object-cover" /> : null}
@@ -175,6 +240,7 @@ function MessageList({
   typing: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lang = useLang();
   const firstId = messages[0]?.id;
   const lastId = messages.at(-1)?.id;
   const prev = useRef<{ firstId?: string; lastId?: string; height: number }>({ height: 0 });
@@ -208,7 +274,7 @@ function MessageList({
           disabled={loadingOlder}
           className="mx-auto mb-6 rounded-full border border-[#E6E6E6] px-4 py-2 text-sm text-[#7A857F] hover:bg-[#F3F3F3]"
         >
-          {loadingOlder ? "Loading…" : "Load earlier messages"}
+          {loadingOlder ? COPY[lang].loading : COPY[lang].loadEarlier}
         </button>
       ) : null}
       {messages.map((message, index) => {
@@ -229,7 +295,7 @@ function MessageList({
             {newDay ? (
               <div className="my-6 flex items-center gap-3 text-sm text-[#7A857F]">
                 <span className="h-px flex-1 bg-[#E6E6E6]" />
-                {dayLabel(message.at)}
+                {dayLabel(message.at, lang)}
                 <span className="h-px flex-1 bg-[#E6E6E6]" />
               </div>
             ) : null}
@@ -310,6 +376,8 @@ function Thread({
     useConversationControls();
   const { isMuted, setMuted } = useConversationInput();
   const { isSpeaking } = useConversationMode();
+  const lang = useLang();
+  const t = COPY[lang];
   /** Things to send once a session connects (typed while none was open). */
   const pending = useRef<Array<() => void>>([]);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -325,7 +393,8 @@ function Thread({
       sessionKindRef.current = kind;
       // Continuing the thread (by text or voice), Ora says nothing until the person does;
       // only a brand-new voice conversation opens with a greeting.
-      const greeting = kind === "call" && !continuing ? variables.greeting : "";
+      const greeting =
+        kind === "call" && !continuing ? (lang === "ja" ? japaneseGreeting(variables) : variables.greeting) : "";
       try {
         startSession({
           agentId: AGENT_ID,
@@ -333,22 +402,20 @@ function Thread({
           userId,
           textOnly: kind === "chat",
           // Logged-in sessions get 30 minutes; the agent's own limit (5 minutes) applies to everyone else.
+          // On the Japanese site, Ora speaks and writes Japanese from the start.
           overrides: {
             conversation: { textOnly: kind === "chat", maxDurationSeconds: LOGGED_IN_MAX_SECONDS },
+            ...(lang === "ja" ? { agent: { language: "ja" } } : {}),
           },
           dynamicVariables: { ...variables, greeting, recent_messages: recentMessages(messages) },
         });
       } catch {
         sessionKindRef.current = null;
-        setError(
-          kind === "call"
-            ? "We couldn’t start talking. Please allow microphone access in your browser and try again."
-            : "We couldn’t reach Ora. Please try again.",
-        );
+        setError(kind === "call" ? t.noCall : t.noReach);
         if (kind === "call") setMode("chat");
       }
     },
-    [continuing, messages, sessionKindRef, setError, setMode, startSession, userId, variables],
+    [continuing, lang, messages, sessionKindRef, setError, setMode, startSession, t, userId, variables],
   );
 
   // Talk mode: once any chat session has closed, open a voice session. It starts on the next
@@ -418,7 +485,7 @@ function Thread({
         }),
       );
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : "That file didn’t send. Please try again.");
+      setError(problem instanceof Error ? problem.message : t.fileFailed);
     } finally {
       setSendingFile(false);
     }
@@ -444,13 +511,13 @@ function Thread({
   }
 
   const inCall = mode === "call";
-  const callLabel = connected ? `Call started · ${formatTime(callSeconds)}` : "Connecting…";
+  const callLabel = connected ? t.callStarted(formatTime(callSeconds)) : t.connecting;
 
   const left = inCall ? (
     <button
       type="button"
       onClick={() => setMuted(!isMuted)}
-      aria-label={isMuted ? "Unmute" : "Mute"}
+      aria-label={isMuted ? t.unmute : t.mute}
       aria-pressed={isMuted}
       className="flex size-10 items-center justify-center rounded-full text-ink hover:bg-[#F3F3F3]"
     >
@@ -466,7 +533,7 @@ function Thread({
         type="button"
         onClick={() => fileInput.current?.click()}
         disabled={sendingFile}
-        aria-label="Send a photo or file"
+        aria-label={t.sendFile}
         className="flex size-10 items-center justify-center rounded-full text-ink hover:bg-[#F3F3F3] disabled:opacity-60"
       >
         {sendingFile ? (
@@ -498,13 +565,13 @@ function Thread({
       className="inline-flex h-12 items-center gap-2 rounded-full border border-[#E6E6E6] bg-white px-4 text-sm font-medium text-ink hover:bg-[#F3F3F3]"
     >
       <MessageSquare className="size-4" aria-hidden="true" />
-      Switch to chat
+      {t.switchToChat}
     </button>
   ) : (
     <button
       type="button"
       onClick={talk}
-      aria-label="Talk to Ora with your voice"
+      aria-label={t.talkVoice}
       className="flex size-12 items-center justify-center rounded-full bg-[#3F6B95] text-white hover:bg-[#345b82]"
     >
       <Phone className="size-5 fill-current" aria-hidden="true" />
@@ -543,7 +610,7 @@ function Thread({
             <button
               type="button"
               onClick={talk}
-              aria-label="Talk to Ora with your voice"
+              aria-label={t.talkVoice}
               className="absolute bottom-[-44px] left-1/2 flex size-24 -translate-x-1/2 items-center justify-center rounded-full bg-[#3F6B95] text-white shadow-[0_0_0_8px_#fff] transition-colors hover:bg-[#345b82] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest sm:size-28"
             >
               <Phone className="size-9 fill-current sm:size-11" aria-hidden="true" />
@@ -571,17 +638,16 @@ function Thread({
         outlined={!inCall}
         left={left}
         right={right}
-        placeholder={continuing ? "Type a message" : "Send a message to start a chat"}
+        placeholder={continuing ? t.typeMessage : t.startChat}
       />
-      <p className="mt-4 text-center text-sm text-muted">
-        Ora can make mistakes. Always double-check info.
-      </p>
+      <p className="mt-4 text-center text-sm text-muted">{t.mistakes}</p>
     </main>
   );
 }
 
 /** The Talk page for logged-in visitors: one ongoing thread, saved message by message. */
 function Stage() {
+  const t = COPY[useLang()];
   const [mode, setMode] = useState<Mode>("chat");
   const [error, setError] = useState<string | null>(null);
   const modeRef = useRef<Mode>("chat");
@@ -603,9 +669,9 @@ function Stage() {
         setMessages(page.messages);
         setHasMore(page.hasMore);
       })
-      .catch(() => setError("We couldn’t load your messages. Please reload the page."))
+      .catch(() => setError(t.loadFailed))
       .finally(() => setReady(true));
-  }, []);
+  }, [t.loadFailed]);
 
   async function loadOlder() {
     if (!messages[0] || loadingOlder) return;
@@ -659,8 +725,8 @@ function Stage() {
       message,
       conversationIdRef.current,
       sessionKindRef.current ?? modeRef.current,
-    ).catch(() => setError("A message didn’t save. Check your connection."));
-  }, []);
+    ).catch(() => setError(t.saveFailed));
+  }, [t]);
 
   // Messages from Ora, and spoken words while talking.
   function handleIncoming(payload: unknown) {
@@ -731,7 +797,7 @@ function Stage() {
       onConnect={handleConnect}
       onDisconnect={handleDisconnect}
       clientTools={{ update_memory: handleUpdateMemory }}
-      onError={() => setError("Something went wrong. Please try again.")}
+      onError={() => setError(t.wrong)}
     >
       <Thread
         messages={messages}
