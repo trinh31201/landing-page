@@ -39,8 +39,12 @@ export const saveMemoryInput = conversationInput.extend({
   analysis: z.string().trim().min(1).max(12000),
 });
 
+/** The app's language, so Ora's welcome replies come back in it (English if left out). */
+const lang = z.enum(["en", "ja"]).optional();
+
 export const intakeInput = tokenInput.extend({
   answers: z.string().trim().min(1).max(8000),
+  lang,
 });
 
 /** Ora's short "Here's what I heard" points for a new person's welcome answers. */
@@ -48,12 +52,13 @@ export async function summarizeIntakeFor(data: z.infer<typeof intakeInput>) {
   const { userClient } = await import("./ora-memory.server");
   await userClient(data.token);
   const { summarizeIntake } = await import("./ora-intake.server");
-  return { points: await summarizeIntake(data.answers) };
+  return { points: await summarizeIntake(data.answers, data.lang) };
 }
 
 export const commentInput = tokenInput.extend({
   question: z.string().trim().min(1).max(500),
   answer: z.string().trim().min(1).max(4000),
+  lang,
 });
 
 /** Ora's one-sentence reaction to a welcome answer, with its voice, shown before the next question. */
@@ -61,9 +66,9 @@ export async function commentOnAnswerFor(data: z.infer<typeof commentInput>) {
   const { userClient } = await import("./ora-memory.server");
   await userClient(data.token);
   const { commentOnAnswer, speakIntake } = await import("./ora-intake.server");
-  const comment = await commentOnAnswer(data.question, data.answer);
+  const comment = await commentOnAnswer(data.question, data.answer, data.lang);
   // Ora's voice for the reaction, in the same request. Without it, the app shows the text only.
-  const audio = await speakIntake(comment).catch(() => null);
+  const audio = await speakIntake(comment, data.lang).catch(() => null);
   return { comment, audio };
 }
 
@@ -72,13 +77,14 @@ export async function firstClueFor(data: z.infer<typeof intakeInput>) {
   const { userClient } = await import("./ora-memory.server");
   await userClient(data.token);
   const { firstClue } = await import("./ora-intake.server");
-  return { clue: await firstClue(data.answers) };
+  return { clue: await firstClue(data.answers, data.lang) };
 }
 
 export const transcribeInput = tokenInput.extend({
   // Under Vercel's 4.5 MB request limit: about 3 minutes of speech at the app's quality.
   audio: z.string().min(1).max(4_000_000),
   type: z.string().regex(/^audio\/[\w.+-]+$/),
+  lang,
 });
 
 /** What the person said in a short recording, as text. */
@@ -86,7 +92,7 @@ export async function transcribeIntakeFor(data: z.infer<typeof transcribeInput>)
   const { userClient } = await import("./ora-memory.server");
   await userClient(data.token);
   const { transcribeIntake } = await import("./ora-intake.server");
-  return { text: await transcribeIntake(data.audio, data.type) };
+  return { text: await transcribeIntake(data.audio, data.type, data.lang) };
 }
 
 /** Link a conversation that just started to the signed-in user. */
