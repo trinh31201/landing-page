@@ -13,6 +13,8 @@ export type IntakeQuestion = {
   hint: string;
   /** Quick picks under the text box; they can tap any that fit and add their own words. */
   options?: string[];
+  /** The same question in Japanese, for /ja/talk. The label and English question still go to Ora. */
+  ja: { question: string; hint: string; options?: string[] };
 };
 
 export const INTAKE_QUESTIONS: IntakeQuestion[] = [
@@ -21,18 +23,30 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     label: "My acne so far",
     question: "Tell me briefly about your acne so far.",
     hint: "For example: when it started, how bad it’s been, and if it ever cleared up.",
+    ja: {
+      question: "これまでのニキビについて、簡単に教えてください。",
+      hint: "例：いつから始まったか、どのくらいひどかったか、きれいになったことはあるか。",
+    },
   },
   {
     id: "helped",
     label: "What’s helped and what hasn’t",
     question: "What’s helped before, and what hasn’t?",
     hint: "For example: creams, prescription medicines, routines, and what happened.",
+    ja: {
+      question: "これまで効いたもの、効かなかったものは何ですか？",
+      hint: "例：塗り薬、処方薬、スキンケアの習慣と、そのときどうなったか。",
+    },
   },
   {
     id: "better",
     label: "When my skin was last better",
     question: "When was your skin last clear or better, and what was different then?",
     hint: "For example: a calmer time, a different routine, starting or stopping a medicine.",
+    ja: {
+      question: "最後に肌がきれいだった、または調子がよかったのはいつですか？そのとき何が違いましたか？",
+      hint: "例：落ち着いていた時期、違うスキンケア、薬を始めた・やめたなど。",
+    },
   },
   {
     id: "flares",
@@ -46,12 +60,21 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
       "After trying a new product",
       "No clear pattern",
     ],
+    ja: {
+      question: "ニキビが悪化しやすいのはどんなときですか？",
+      hint: "自分の言葉で書くか、当てはまるものをタップしてください。",
+      options: ["生理前", "ストレスの多い時期", "季節の変わり目", "新しいスキンケア用品を使ったあと", "特にパターンはない"],
+    },
   },
   {
     id: "now",
     label: "My skin right now",
     question: "What’s your skin like right now, and what are you using?",
     hint: "For example: where on your face, red or small bumps, and which products and for how long.",
+    ja: {
+      question: "今の肌の状態と、使っているものを教えてください。",
+      hint: "例：顔のどのあたりか、赤いニキビか小さなぶつぶつか、どの製品をどのくらい使っているか。",
+    },
   },
   {
     id: "why",
@@ -59,6 +82,11 @@ export const INTAKE_QUESTIONS: IntakeQuestion[] = [
     question: "What made you want to try Ora?",
     hint: "Tell me in your own words, or tap any that fit.",
     options: ["Nothing has worked so far", "I want to know why it happens", "I want a personal coach"],
+    ja: {
+      question: "Oraを試してみようと思ったきっかけは何ですか？",
+      hint: "自分の言葉で書くか、当てはまるものをタップしてください。",
+      options: ["今まで何も効かなかった", "なぜできるのか知りたい", "自分専用のコーチがほしい"],
+    },
   },
 ];
 

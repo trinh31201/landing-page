@@ -16,6 +16,10 @@ export const Route = createFileRoute("/")({
       { name: "twitter:title", content: "Ora – AI coach for acne that keeps coming back" },
       { name: "twitter:description", content: DESCRIPTION },
     ],
+    links: [
+      { rel: "alternate", hrefLang: "en", href: "https://www.oracompanion.com/" },
+      { rel: "alternate", hrefLang: "ja", href: "https://www.oracompanion.com/ja" },
+    ],
   }),
   component: Landing,
 });
